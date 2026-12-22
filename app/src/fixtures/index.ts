@@ -27,7 +27,7 @@ export * from "./photo-assets";
 export * from "./view-models";
 
 /** 代表屏演示数据的只读入口。 */
-export const USER_UI_01_FIXTURE = deepFreeze({
+export const BASELINE_FIXTURE = deepFreeze({
   entry: E14_TRAINING_ENTRY,
   diaryDraft: E14_DIARY_DRAFT,
   entrySummaries: TRAINING_ENTRY_SUMMARIES,

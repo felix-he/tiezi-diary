@@ -1,4 +1,4 @@
-/** USER-UI-01 前端契约：纯类型，无运行时依赖。 */
+/** 前端契约：纯类型，无运行时依赖。 */
 export type IsoDateTime = string;
 
 export type TrainingEntryStatus =

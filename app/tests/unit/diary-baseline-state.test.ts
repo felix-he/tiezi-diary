@@ -33,7 +33,7 @@ const pagesConfig = JSON.parse(
   pages: Array<{ path: string; style?: { navigationStyle?: string } }>;
 };
 
-describe("diary baseline USER-UI-01 state", () => {
+describe("diary baseline state", () => {
   it("shows the frozen e14 sample only through an explicit development fixture", () => {
     expect(pageSource).toContain('import.meta.env.DEV && query.baseline === "1"');
     expect(pageSource).not.toContain('query.mode');

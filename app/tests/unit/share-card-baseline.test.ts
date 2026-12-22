@@ -56,7 +56,7 @@ const shareBridgeSource = readFileSync(
   "utf8",
 );
 
-describe("share-card-baseline USER-UI-01 contract", () => {
+describe("share-card-baseline contract", () => {
   it("applies card-stage spacing on a page view wrapper", () => {
     expect(pageSource).toMatch(
       /<view[^>]*\bcard-stage\b[^>]*>[\s\S]*share-card-skeleton/,

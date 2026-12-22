@@ -11,7 +11,7 @@ const photoStackSource = readFileSync(
 );
 
 describe("diary photo display tilt", () => {
-  it("cycles design-reference angles by stack index", () => {
+  it("cycles display tilt angles by stack index", () => {
     expect(diaryPhotoDisplayRotateDeg(0)).toBe(-1);
     expect(diaryPhotoDisplayRotateDeg(1)).toBe(0.8);
     expect(diaryPhotoDisplayRotateDeg(2)).toBe(-0.6);

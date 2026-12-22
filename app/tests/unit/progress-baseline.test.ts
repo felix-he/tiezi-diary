@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { PenStyle } from "@/contracts";
-import { E14_PROGRESS_VM, USER_UI_01_FIXTURE } from "@/fixtures";
+import { E14_PROGRESS_VM, BASELINE_FIXTURE } from "@/fixtures";
 import { buildProgressViewModel } from "@/pages/progress/progress-view";
 
 const profileSource = readFileSync(
@@ -11,9 +11,9 @@ const profileSource = readFileSync(
   "utf8",
 );
 
-describe("USER-UI-01 progress baseline", () => {
+describe("progress baseline", () => {
   it("freezes the source progress metrics and chart geometry", () => {
-    expect(USER_UI_01_FIXTURE.progressVM).toBe(E14_PROGRESS_VM);
+    expect(BASELINE_FIXTURE.progressVM).toBe(E14_PROGRESS_VM);
     expect(Object.isFrozen(E14_PROGRESS_VM)).toBe(true);
     expect({
       caption: E14_PROGRESS_VM.caption,

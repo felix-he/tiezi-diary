@@ -11,7 +11,7 @@ const tabSource = readFileSync(
   "utf8",
 );
 
-describe("home shell USER-UI-01 contract", () => {
+describe("home shell contract", () => {
   it("defaults to the journal snapshot with optional baseline query", () => {
     expect(homeSource).toContain("buildHomeViewForScreenState");
     expect(homeSource).toContain("isBaselineQuery");

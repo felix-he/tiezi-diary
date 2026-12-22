@@ -16,7 +16,7 @@ import {
   E14_TRAINING_ENTRY,
   PHOTO_ASSETS,
   PHOTO_ASSET_SOURCE_MAP,
-  USER_UI_01_FIXTURE,
+  BASELINE_FIXTURE,
 } from "@/fixtures";
 
 const TRAINING_ENTRY_FIELDS: readonly (keyof TrainingEntry)[] = [
@@ -56,7 +56,7 @@ const TRAINING_ENTRY_FIELDS: readonly (keyof TrainingEntry)[] = [
   "clientRequestId",
 ];
 
-describe("USER-UI-01 canonical fixture", () => {
+describe("canonical fixture", () => {
   it("keeps TrainingEntry and representative view fields complete", () => {
     expect(Object.keys(E14_TRAINING_ENTRY).sort()).toEqual(
       [...TRAINING_ENTRY_FIELDS].sort()
@@ -106,7 +106,7 @@ describe("USER-UI-01 canonical fixture", () => {
     expect(Object.isFrozen(E14_DIARY_VM)).toBe(true);
     expect(Object.isFrozen(E14_TIMELINE_VM.groups[0].entries[0])).toBe(true);
     expect(Object.isFrozen(E14_SHARE_CARD_LETTER_VM.statsRows)).toBe(true);
-    expect(Object.isFrozen(USER_UI_01_FIXTURE)).toBe(true);
+    expect(Object.isFrozen(BASELINE_FIXTURE)).toBe(true);
   });
 
   it("does not drift from the frozen date and training numbers", () => {

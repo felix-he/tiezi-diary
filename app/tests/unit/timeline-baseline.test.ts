@@ -23,7 +23,7 @@ const rowSource = readFileSync(
   "utf8",
 );
 
-describe("timeline baseline USER-UI-01 contract", () => {
+describe("timeline baseline contract", () => {
   it("renders exactly two month groups and five canonical entries", () => {
     const entries = E14_TIMELINE_VM.groups.flatMap((group) => group.entries);
 
