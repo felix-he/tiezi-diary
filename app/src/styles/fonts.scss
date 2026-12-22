@@ -1,0 +1,56 @@
+/*
+ * 字体角色与微信可分发回退方案。
+ * 源稿只声明字体家族，没有内嵌字体二进制；本文件因此不伪造字体面声明或字体资产，
+ * 也不使用 Google Fonts / jsDelivr 等运行时 CDN。
+ */
+
+$font-family-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+$font-family-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+$font-family-kai: "LXGW WenKai Screen", "Kaiti SC", "STKaiti", "KaiTi", "Noto Serif SC", serif;
+$font-family-system-ui: -apple-system, "SF Pro Text", sans-serif;
+
+@mixin ds-font-serif {
+  font-family: $font-family-serif;
+  font-synthesis: none;
+}
+
+@mixin ds-font-sans {
+  font-family: $font-family-sans;
+  font-synthesis: none;
+}
+
+@mixin ds-font-kai {
+  font-family: $font-family-kai;
+  font-synthesis: none;
+}
+
+@mixin ds-font-system-ui {
+  font-family: $font-family-system-ui;
+  font-synthesis: none;
+}
+
+@mixin ds-tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.ds-font-serif {
+  @include ds-font-serif;
+}
+
+.ds-font-sans {
+  @include ds-font-sans;
+}
+
+.ds-font-kai {
+  @include ds-font-kai;
+}
+
+.ds-font-system-ui {
+  @include ds-font-system-ui;
+}
+
+.ds-num {
+  @include ds-tabular-nums;
+}
+

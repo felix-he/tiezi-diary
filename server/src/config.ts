@@ -1,0 +1,73 @@
+/**
+ * 运行时配置：从进程 cwd 下 `.env` 加载。
+ * `mockWx` 为真时用 code 派生假 openid，数据库存放于持久磁盘。
+ */
+import fs from "fs";
+import os from "os";
+import path from "path";
+import dotenv from "dotenv";
+
+const inNodeTest = Boolean(process.env.NODE_TEST_CONTEXT) || process.env.npm_lifecycle_event === "test" || process.argv.includes("--test");
+if (!inNodeTest) dotenv.config({ path: path.resolve(process.cwd(), ".env") });
+
+/**
+ * 单测强制使用临时库，隔离 dotenv 指向的开发数据。
+ *
+ * 同理，MOCK_WX_OPENID 是开发机上的固定身份（让清缓存后仍是同一个人），
+ * 单测依赖「不同 installId 派生不同 openid」，必须清掉。
+ */
+function isolateDbForTests(): void {
+  if (!inNodeTest) return;
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiezi-test-"));
+  process.env.DB_PATH = path.join(dir, "tiezi.db");
+  delete process.env.MOCK_WX_OPENID;
+  process.env.WX_APPID = "";
+  process.env.WX_SECRET = "";
+  process.env.DEEPSEEK_API_KEY = "";
+  process.env.JWT_SECRET = "journal-test-only";
+}
+
+isolateDbForTests();
+
+function num(v: string | undefined, fallback: number): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export const config = {
+  /** 空字符串 = 监听所有网卡（与原先 app.listen(port) 一致）。生产建议 127.0.0.1。 */
+  host: (process.env.HOST || "").trim(),
+  port: num(process.env.PORT, 8787),
+  jwtSecret: process.env.JWT_SECRET || "dev-insecure-secret",
+  wxAppId: process.env.WX_APPID || "",
+  wxSecret: process.env.WX_SECRET || "",
+  /** 默认模型供应商：DeepSeek 官方 OpenAI 兼容接口。 */
+  get deepseekApiKey() {
+    return (process.env.DEEPSEEK_API_KEY || "").trim();
+  },
+  get deepseekBaseUrl() {
+    return (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
+  },
+  /** 纯文字回合使用的 DeepSeek 型号。 */
+  get deepseekModel() {
+    return (process.env.DEEPSEEK_MODEL || "deepseek-flash").trim();
+  },
+  dbPath: process.env.DB_PATH || path.resolve(process.cwd(), "data", "tiezi.db"),
+  get mockWx() {
+    return process.env.MOCK_WX === "1" || process.env.MOCK_WX === "true";
+  },
+  /**
+   * mock 登录的固定身份（开发用）。非空时，mock 模式直接用这个 openid，
+   * 忽略客户端传来的 installId —— 开发者工具清缓存会重置 installId，
+   * 固定 openid 让「同一台机器」始终是同一个人，历史记录才留得住。
+   * 空 = 保持原行为（按 installId / code 派生）。
+   */
+  get mockWxOpenid() {
+    return (process.env.MOCK_WX_OPENID || "").trim();
+  },
+  /** 管理后台门禁；空则 /api/admin 返回 503。测试可在运行时改 process.env。 */
+  get adminToken() {
+    return (process.env.ADMIN_TOKEN || "").trim();
+  },
+};

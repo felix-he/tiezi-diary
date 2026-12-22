@@ -1,0 +1,36 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+unpackage/
+.hbuilderx/
+
+# 环境变量 / 密钥
+.env
+.env.*
+!.env.example
+app/src/config/env.local.ts
+
+# 本地数据
+*.db
+*.db-*
+server/data/
+server/uploads/
+server/logs/
+
+# 日志
+*.log
+npm-debug.log*
+
+# 编辑器 / 系统
+.idea/
+.DS_Store
+Thumbs.db
+
+# 临时
+.tmp*/
+.cache/
+
+# 小程序本地配置
+project.private.config.json

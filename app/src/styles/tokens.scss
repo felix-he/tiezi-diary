@@ -1,0 +1,223 @@
+/*
+ * 铁子日记 · 新版暖纸/赤陶/手账时间线设计令牌
+ * 唯一视觉真值：docs/design-reference/dir-3-v5.html
+ *
+ * 源稿以 393px 逻辑宽度绘制；uni-app 页面以 750rpx 设计宽度复用。
+ * 因此源稿 1px 的等价运行时值为 2rpx。需要源稿精确值时优先使用 ds-source-px()。
+ */
+
+@use "./fonts.scss" as *;
+
+/* ── 色彩：源稿唯一色板 ─────────────────────────────────────────── */
+$color-ink: #26221c;
+$color-muted: #6e6858;
+$color-paper: #fbf8f1;
+$color-paper-deep: #f3eee2;
+$color-paper-white: #fffdf8;
+$color-board: #f1ece0;
+$color-card: #ffffff;
+
+$color-accent: #b5532a;
+$color-accent-border: #a34a24;
+$color-accent-hover: #9a421e;
+$color-accent-hover-border: #8f3d1c;
+$color-accent-soft: rgba(181, 83, 42, 0.07);
+$color-accent-soft-hover: rgba(181, 83, 42, 0.055);
+$color-accent-stamp-fill: rgba(181, 83, 42, 0.08);
+$color-accent-stamp-inset: rgba(181, 83, 42, 0.35);
+$color-accent-note-line: rgba(181, 83, 42, 0.55);
+
+$color-line: #e3dcce;
+$color-border-strong: #c9bfa9;
+$color-border-muted: #dcd3c0;
+$color-border-card: #eae2d0;
+$color-border-edit: #e5ddcb;
+$color-border-note: #cbbfa6;
+$color-placeholder: #b9af9c;
+
+$color-paper-highlight: #f5efe4;
+$color-paper-edge: #efe8d8;
+$color-note-surface: #f7f2e6;
+$color-photo-backdrop: #e7e0d0;
+$color-photo-caption: #dacfb9;
+$color-photo-ink: #14110c;
+$color-photo-overlay: rgba(20, 17, 12, 0.72);
+
+$color-ink-line: rgba(38, 34, 28, 0.3);
+$color-ink-shadow: rgba(38, 34, 28, 0.16);
+$color-ink-shadow-soft: rgba(38, 34, 28, 0.12);
+$color-ink-shadow-card: rgba(38, 34, 28, 0.1);
+$color-ink-shadow-tab: rgba(38, 34, 28, 0.07);
+$color-ink-hover: rgba(38, 34, 28, 0.05);
+
+/* ── 字体 ───────────────────────────────────────────────────────── */
+
+$font-weight-medium: 500;
+$font-weight-semibold: 600;
+$font-weight-bold: 700;
+$font-weight-black: 900;
+
+/* 源稿字号（源稿 px）→ uni-app 运行时值（2rpx/px）。 */
+$font-size-11: 22rpx;
+$font-size-11-5: 23rpx;
+$font-size-12: 24rpx;
+$font-size-12-5: 25rpx;
+$font-size-13: 26rpx;
+$font-size-13-5: 27rpx;
+$font-size-14: 28rpx;
+$font-size-14-5: 29rpx;
+$font-size-15: 30rpx;
+$font-size-15-5: 31rpx;
+$font-size-16: 32rpx;
+$font-size-17: 34rpx;
+$font-size-18: 36rpx;
+$font-size-19: 38rpx;
+$font-size-20: 40rpx;
+$font-size-21: 42rpx;
+$font-size-24: 48rpx;
+$font-size-26: 52rpx;
+$font-size-30: 60rpx;
+$font-size-32: 64rpx;
+$font-size-54: 108rpx;
+
+$line-height-tight: 1.3;
+$line-height-stamp: 1.35;
+$line-height-heading: 1.4;
+$line-height-title: 1.45;
+$line-height-body-tight: 1.55;
+$line-height-body: 1.6;
+$line-height-body-relaxed: 1.65;
+$line-height-note: 1.7;
+$line-height-article: 1.8;
+
+$letter-spacing-02: 0.02em;
+$letter-spacing-04: 0.04em;
+$letter-spacing-06: 0.06em;
+$letter-spacing-08: 0.08em;
+$letter-spacing-10: 0.1em;
+$letter-spacing-12: 0.12em;
+$letter-spacing-14: 0.14em;
+$letter-spacing-18: 0.18em;
+$letter-spacing-20: 0.2em;
+$letter-spacing-24: 0.24em;
+$letter-spacing-30: 0.3em;
+
+/* ── 间距：保留源稿的光学微调值 ─────────────────────────────────── */
+$space-0: 0;
+$space-source-0-5: 1rpx;
+$space-source-1: 2rpx;
+$space-source-2: 4rpx;
+$space-source-3: 6rpx;
+$space-source-4: 8rpx;
+$space-source-5: 10rpx;
+$space-source-6: 12rpx;
+$space-source-7: 14rpx;
+$space-source-8: 16rpx;
+$space-source-9: 18rpx;
+$space-source-10: 20rpx;
+$space-source-11: 22rpx;
+$space-source-12: 24rpx;
+$space-source-13: 26rpx;
+$space-source-14: 28rpx;
+$space-source-16: 32rpx;
+$space-source-18: 36rpx;
+$space-source-20: 40rpx;
+$space-source-24: 48rpx;
+$space-source-32: 64rpx;
+$space-source-34: 68rpx;
+$space-source-40: 80rpx;
+$space-source-48: 96rpx;
+$space-source-52: 104rpx;
+$space-source-64: 128rpx;
+$space-source-52: 104rpx;
+$space-source-72: 144rpx;
+
+$space-1: $space-source-4;
+$space-2: $space-source-8;
+$space-3: $space-source-12;
+$space-4: $space-source-16;
+$space-5: $space-source-20;
+$space-6: $space-source-24;
+$space-8: $space-source-32;
+$space-10: $space-source-40;
+$space-12: $space-source-48;
+$space-16: $space-source-64;
+
+/* ── 圆角 ───────────────────────────────────────────────────────── */
+$radius-none: 0;
+$radius-hairline: 2rpx;
+$radius-photo: 6rpx;
+$radius-stamp: 8rpx;
+$radius-control: 12rpx;
+$radius-card: 20rpx;
+$radius-photo-large: 28rpx;
+$radius-screen: 96rpx;
+$radius-device: 120rpx;
+$radius-pill: 198rpx;
+
+/* ── 阴影与描边 ─────────────────────────────────────────────────── */
+$shadow-photo: 0 6rpx 24rpx $color-ink-shadow;
+$shadow-photo-small: 0 4rpx 16rpx $color-ink-shadow-soft;
+$shadow-card: 0 4rpx 16rpx rgba(38, 34, 28, 0.08);
+$shadow-card-lift: 0 12rpx 40rpx $color-ink-shadow-card;
+$shadow-tab: 0 -12rpx 36rpx $color-ink-shadow-tab;
+$shadow-stamp-inset: inset 0 0 0 2rpx $color-accent-stamp-inset;
+$shadow-photo-matting: inset -22rpx 0 0 -18rpx $color-paper-edge;
+
+/* ── 纸张、印章、相纸组合 token ─────────────────────────────────── */
+$paper-base: $color-paper;
+$paper-board: $color-board;
+$paper-sheet: $color-paper-white;
+$paper-card: $color-card;
+$paper-edge: $color-border-card;
+
+$stamp-text: $color-accent;
+$stamp-border: $color-accent;
+$stamp-fill: $color-accent-stamp-fill;
+
+$photo-matte: $color-paper-white;
+$photo-border-width: 6rpx;
+$photo-radius: $radius-photo;
+$photo-shadow: $shadow-photo;
+
+/* ── 动效 ───────────────────────────────────────────────────────── */
+$ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+$duration-fast: 160ms;
+$duration-med: 420ms;
+$duration-slow: 900ms;
+
+/* ── 源稿精确单位换算 ───────────────────────────────────────────── */
+@function ds-source-px($value) {
+  @return $value * 2rpx;
+}
+
+/* ── CSS 自定义属性；SCSS 变量仍是不支持 CSS 变量时的回退 ───────── */
+@mixin page-tokens {
+  --ds-color-ink: #{$color-ink};
+  --ds-color-muted: #{$color-muted};
+  --ds-color-paper: #{$color-paper};
+  --ds-color-paper-deep: #{$color-paper-deep};
+  --ds-color-paper-white: #{$color-paper-white};
+  --ds-color-board: #{$color-board};
+  --ds-color-card: #{$color-card};
+  --ds-color-accent: #{$color-accent};
+  --ds-color-accent-border: #{$color-accent-border};
+  --ds-color-accent-hover: #{$color-accent-hover};
+  --ds-color-line: #{$color-line};
+  --ds-color-border-strong: #{$color-border-strong};
+  --ds-color-border-muted: #{$color-border-muted};
+
+  --ds-font-serif: #{$font-family-serif};
+  --ds-font-sans: #{$font-family-sans};
+  --ds-font-kai: #{$font-family-kai};
+
+  --ds-radius-photo: #{$radius-photo};
+  --ds-radius-stamp: #{$radius-stamp};
+  --ds-radius-control: #{$radius-control};
+  --ds-radius-card: #{$radius-card};
+  --ds-radius-pill: #{$radius-pill};
+
+  --ds-shadow-photo: #{$shadow-photo};
+  --ds-shadow-card: #{$shadow-card};
+  --ds-shadow-tab: #{$shadow-tab};
+}

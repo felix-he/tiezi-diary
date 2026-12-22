@@ -1,0 +1,75 @@
+@forward "./tokens.scss";
+@forward "./fonts.scss";
+@use "./tokens.scss" as *;
+@use "./fonts.scss" as *;
+
+/*
+ * 基础交互与纸张 mixin。
+ * 页面不得直接依赖业务数据；组件只消费这些稳定 class/token。
+ */
+@mixin ds-pressable {
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform #{$duration-fast} ease,
+    box-shadow #{$duration-fast} ease,
+    background-color #{$duration-fast} ease,
+    color #{$duration-fast} ease,
+    border-color #{$duration-fast} ease,
+    opacity #{$duration-fast} ease;
+
+  &:active {
+    transform: translateY(2rpx);
+  }
+}
+
+@mixin ds-focus-ring {
+  &:focus-visible {
+    outline: 3rpx solid rgba(181, 83, 42, 0.35);
+    outline-offset: 3rpx;
+  }
+}
+
+@mixin ds-reset-button {
+  appearance: none;
+  margin: 0;
+  border: 0;
+
+  &::after {
+    border: 0;
+  }
+}
+
+@mixin ds-paper-base($background: $color-paper) {
+  position: relative;
+  color: $color-ink;
+  background-color: $background;
+}
+
+@mixin ds-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.ds-paper-texture {
+  background-image: url("../../assets/design-system/paper-noise.svg");
+  background-repeat: repeat;
+  background-size: 520rpx 520rpx;
+}
+
+.ds-visually-hidden {
+  position: absolute;
+  width: 1rpx;
+  height: 1rpx;
+  padding: 0;
+  margin: -1rpx;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+

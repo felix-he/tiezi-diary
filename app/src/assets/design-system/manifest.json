@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "source": "original-placeholder",
+  "extraction": "Public snapshot uses original geometric placeholder JPEGs. No third-party photos.",
+  "totals": {
+    "uniqueAssets": 6,
+    "uniqueRasterAssets": 5,
+    "uniqueVectorAssets": 1
+  },
+  "assets": [
+    {
+      "id": "e1005",
+      "file": "entry-e1005-first-gym-visit.jpg",
+      "kind": "photo",
+      "mime": "image/jpeg",
+      "bytes": 10393,
+      "height": 360,
+      "width": 640,
+      "sha256": "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0"
+    },
+    {
+      "id": "e1019",
+      "file": "entry-e1019-butterfly-machine.jpg",
+      "kind": "photo",
+      "mime": "image/jpeg",
+      "bytes": 9007,
+      "height": 426,
+      "width": 640,
+      "sha256": "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca"
+    },
+    {
+      "id": "e1026",
+      "file": "entry-e1026-bench-rack.jpg",
+      "kind": "photo",
+      "mime": "image/jpeg",
+      "bytes": 11121,
+      "height": 480,
+      "width": 640,
+      "sha256": "a31a7f8bff4db71bdf257092dbfef6974bcfd9ff31bca7fef759d18e2657fa11"
+    },
+    {
+      "id": "e13",
+      "file": "entry-e13-dumbbell-curl-12kg.jpg",
+      "kind": "photo",
+      "mime": "image/jpeg",
+      "bytes": 8647,
+      "height": 427,
+      "width": 640,
+      "sha256": "7bccceb6386c159bda81ec14edfa6268aac588f39c1d94e72ea6a906fafe7caf"
+    },
+    {
+      "id": "e14",
+      "file": "entry-e14-squat-60kg.jpg",
+      "kind": "photo",
+      "mime": "image/jpeg",
+      "bytes": 9240,
+      "height": 427,
+      "width": 640,
+      "sha256": "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436"
+    },
+    {
+      "id": "paper-noise",
+      "file": "paper-noise.svg",
+      "kind": "texture",
+      "mime": "image/svg+xml",
+      "bytes": 294,
+      "width": 260,
+      "height": 260,
+      "sha256": "c7b6de7c3a1e938a12f5d7a9d65a50f218436cb4bd52d75dd769d35ede653557"
+    }
+  ]
+}

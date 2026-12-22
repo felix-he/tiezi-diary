@@ -1,0 +1,17 @@
+铁子日记
+Copyright (c) 2026 felix-he
+
+本仓库以 MIT 许可证发布，见 LICENSE。
+
+第三方组件
+----------
+
+Chart.js 4.4.8
+  文件：server/public/admin/vendor/chart.umd.min.js
+  许可：MIT
+  版权：Chart.js Contributors
+  项目：https://www.chartjs.org
+  说明：该发行文件内含 @kurkle/color v0.3.2（MIT）。
+
+运行时依赖以 app/package.json、server/package.json 及其 lockfile 为准。
+各依赖保留其自身许可证。

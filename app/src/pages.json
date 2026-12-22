@@ -1,0 +1,89 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^ui-(.*)": "@/components/ui-$1/ui-$1.vue",
+      "^tiezi-(.*)": "@/components/tiezi-$1/tiezi-$1.vue",
+      "^app-(.*)": "@/components/app-$1/app-$1.vue"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "铁子日记",
+        "backgroundColor": "#FAF9F7"
+      }
+    },
+    {
+      "path": "pages/diary/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "训练日记",
+        "backgroundColor": "#FAF9F7"
+      }
+    },
+    {
+      "path": "pages/share/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "训练卡片",
+        "backgroundColor": "#F3EDE4"
+      }
+    },
+    {
+      "path": "pages/about/index",
+      "style": {
+        "navigationBarTitleText": "关于",
+        "backgroundColor": "#FAF9F7"
+      }
+    },
+    {
+      "path": "pages/legal/index",
+      "style": {
+        "navigationBarTitleText": "说明",
+        "backgroundColor": "#FAF9F7"
+      }
+    },
+    {
+      "path": "pages/feedback/index",
+      "style": {
+        "navigationBarTitleText": "意见反馈",
+        "backgroundColor": "#FAF9F7"
+      }
+    },
+    {
+      "path": "pages/diary/talk",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "和铁子 · 写今天",
+        "backgroundColor": "#FBF8F1"
+      }
+    },
+    {
+      "path": "pages/timeline/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的训练册",
+        "backgroundColor": "#FBF8F1"
+      }
+    },
+    {
+      "path": "pages/progress/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的 · 进步",
+        "backgroundColor": "#FBF8F1"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "铁子日记",
+    "navigationBarBackgroundColor": "#FAF9F7",
+    "backgroundColor": "#FAF9F7",
+    "backgroundColorTop": "#FAF9F7",
+    "backgroundColorBottom": "#F2F1ED"
+  }
+}

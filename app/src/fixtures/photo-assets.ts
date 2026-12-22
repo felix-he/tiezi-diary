@@ -1,0 +1,244 @@
+import capturePreviewUrl from "@/assets/design-system/entry-e14-squat-60kg.jpg";
+import butterflyMachineUrl from "@/assets/design-system/entry-e1019-butterfly-machine.jpg";
+import firstGymVisitUrl from "@/assets/design-system/entry-e1005-first-gym-visit.jpg";
+import squatUrl from "@/assets/design-system/entry-e14-squat-60kg.jpg";
+import dumbbellUrl from "@/assets/design-system/entry-e13-dumbbell-curl-12kg.jpg";
+import benchRackUrl from "@/assets/design-system/entry-e1026-bench-rack.jpg";
+import type { PhotoAsset } from "@/contracts";
+import { deepFreeze } from "./freeze";
+
+export interface PhotoAssetSourceMapping {
+  readonly photoId: string;
+  readonly assetId: "e1005" | "e1019" | "e1026" | "e13" | "e14";
+  readonly sourceFile: string;
+  readonly sha256: string;
+}
+
+/** 演示照片映射到 app/src/assets/design-system 下的原创占位图。 */
+export const PHOTO_ASSET_SOURCE_MAP: readonly PhotoAssetSourceMapping[] = deepFreeze([
+  {
+    photoId: "p-e14-main",
+    assetId: "e14",
+    sourceFile: "src/assets/design-system/entry-e14-squat-60kg.jpg",
+    sha256: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+  },
+  {
+    photoId: "p-e14-equipment",
+    assetId: "e1019",
+    sourceFile: "src/assets/design-system/entry-e1019-butterfly-machine.jpg",
+    sha256: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+  },
+  {
+    photoId: "p-e14-gym",
+    assetId: "e1005",
+    sourceFile: "src/assets/design-system/entry-e1005-first-gym-visit.jpg",
+    sha256: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+  },
+  {
+    photoId: "p-e13-main",
+    assetId: "e13",
+    sourceFile: "src/assets/design-system/entry-e13-dumbbell-curl-12kg.jpg",
+    sha256: "7bccceb6386c159bda81ec14edfa6268aac588f39c1d94e72ea6a906fafe7caf",
+  },
+  {
+    photoId: "p-e1026-main",
+    assetId: "e1026",
+    sourceFile: "src/assets/design-system/entry-e1026-bench-rack.jpg",
+    sha256: "a31a7f8bff4db71bdf257092dbfef6974bcfd9ff31bca7fef759d18e2657fa11",
+  },
+  {
+    photoId: "p-e1019-main",
+    assetId: "e1019",
+    sourceFile: "src/assets/design-system/entry-e1019-butterfly-machine.jpg",
+    sha256: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+  },
+  {
+    photoId: "p-e1005-main",
+    assetId: "e1005",
+    sourceFile: "src/assets/design-system/entry-e1005-first-gym-visit.jpg",
+    sha256: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+  },  {
+    photoId: "p-capture-preview",
+    assetId: "e14",
+    sourceFile: "src/assets/design-system/entry-e14-squat-60kg.jpg",
+    sha256: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+  },
+  {
+    photoId: "p-share-hero",
+    assetId: "e14",
+    sourceFile: "src/assets/design-system/entry-e14-squat-60kg.jpg",
+    sha256: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+  },
+]);
+
+export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
+  {
+    id: "p-e14-main",
+    entryId: "e14",
+    role: "primary",
+    originalUrl: squatUrl,
+    previewUrl: squatUrl,
+    thumbnailUrl: squatUrl,
+    width: 640,
+    height: 427,
+    caption: "深蹲架 · 今天",
+    altText: "深蹲架上的杠铃与配重片",
+    sortOrder: 0,
+    rotationDeg: -0.8,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+  },
+  {
+    id: "p-e14-equipment",
+    entryId: "e14",
+    role: "gallery",
+    originalUrl: butterflyMachineUrl,
+    previewUrl: butterflyMachineUrl,
+    thumbnailUrl: butterflyMachineUrl,
+    width: 640,
+    height: 426,
+    caption: "器械区 · 今天",
+    altText: "今天的器械区训练照片",
+    sortOrder: 1,
+    rotationDeg: 1.2,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+  },
+  {
+    id: "p-e14-gym",
+    entryId: "e14",
+    role: "gallery",
+    originalUrl: firstGymVisitUrl,
+    previewUrl: firstGymVisitUrl,
+    thumbnailUrl: firstGymVisitUrl,
+    width: 640,
+    height: 360,
+    caption: "馆内景 · 今天",
+    altText: "今天训练所在的铁馆内景",
+    sortOrder: 2,
+    rotationDeg: -1.4,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+  },
+  {
+    id: "p-e13-main",
+    entryId: "e13",
+    role: "primary",
+    originalUrl: dumbbellUrl,
+    previewUrl: dumbbellUrl,
+    thumbnailUrl: dumbbellUrl,
+    width: 640,
+    height: 427,
+    caption: "哑铃弯举 12 公斤 × 10",
+    altText: "哑铃弯举训练照片",
+    sortOrder: 0,
+    rotationDeg: 0,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "7bccceb6386c159bda81ec14edfa6268aac588f39c1d94e72ea6a906fafe7caf",
+  },
+  {
+    id: "p-e1026-main",
+    entryId: "e1026",
+    role: "primary",
+    originalUrl: benchRackUrl,
+    previewUrl: benchRackUrl,
+    thumbnailUrl: benchRackUrl,
+    width: 640,
+    height: 480,
+    caption: "卧推架，第一次觉得亲切",
+    altText: "卧推架训练照片",
+    sortOrder: 0,
+    rotationDeg: 0,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "a31a7f8bff4db71bdf257092dbfef6974bcfd9ff31bca7fef759d18e2657fa11",
+  },
+  {
+    id: "p-e1019-main",
+    entryId: "e1019",
+    role: "primary",
+    originalUrl: butterflyMachineUrl,
+    previewUrl: butterflyMachineUrl,
+    thumbnailUrl: butterflyMachineUrl,
+    width: 640,
+    height: 426,
+    caption: "认识了蝴蝶机",
+    altText: "蝴蝶机训练照片",
+    sortOrder: 0,
+    rotationDeg: 0,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+  },
+  {
+    id: "p-e1005-main",
+    entryId: "e1005",
+    role: "primary",
+    originalUrl: firstGymVisitUrl,
+    previewUrl: firstGymVisitUrl,
+    thumbnailUrl: firstGymVisitUrl,
+    width: 640,
+    height: 360,
+    caption: "第一次走进铁馆",
+    altText: "第一次走进铁馆的照片",
+    sortOrder: 0,
+    rotationDeg: 0,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+  },  {
+    id: "p-capture-preview",
+    entryId: "e14",
+    role: "capture_preview",
+    originalUrl: capturePreviewUrl,
+    previewUrl: capturePreviewUrl,
+    thumbnailUrl: capturePreviewUrl,
+    width: 640,
+    height: 427,
+    caption: "已对焦 · 杠铃与片数可见",
+    altText: "已对焦的杠铃深蹲取景预览",
+    sortOrder: 0,
+    rotationDeg: -0.8,
+    source: "camera",
+    uploadState: "local",
+    checksum: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+  },
+  {
+    id: "p-share-hero",
+    entryId: "e14",
+    role: "share_hero",
+    originalUrl: squatUrl,
+    previewUrl: squatUrl,
+    thumbnailUrl: squatUrl,
+    width: 640,
+    height: 427,
+    caption: "深蹲",
+    altText: "分享卡主图：深蹲架与杠铃",
+    sortOrder: 0,
+    rotationDeg: -0.8,
+    source: "camera",
+    uploadState: "uploaded",
+    checksum: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+  },
+]);
+
+export const PHOTO_ASSET_BY_ID: Readonly<Record<string, PhotoAsset>> = deepFreeze(
+  Object.fromEntries(PHOTO_ASSETS.map((asset) => [asset.id, asset]))
+);
+
+export const E14_PHOTO_IDS = deepFreeze([
+  "p-e14-main",
+  "p-e14-equipment",
+  "p-e14-gym",
+] as const);
+
+export function photoAssetById(id: string): PhotoAsset {
+  const asset = PHOTO_ASSET_BY_ID[id];
+  if (!asset) throw new Error(`Unknown fixture photo: ${id}`);
+  return asset;
+}
+
