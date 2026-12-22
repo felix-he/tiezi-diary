@@ -14,6 +14,16 @@
 
 产品原则见 [`docs/prd/日记产品原则.md`](docs/prd/日记产品原则.md)。技术方案见 [`docs/prd/铁子陪伴技术方案.md`](docs/prd/铁子陪伴技术方案.md)。
 
+## 界面
+
+| 今天 | 和铁子聊天 | 训练日记 |
+| --- | --- | --- |
+| ![今天](docs/screenshots/home.png) | ![和铁子聊天](docs/screenshots/talk.png) | ![训练日记](docs/screenshots/diary.png) |
+
+| 训练册 | 分享卡 | 进步 |
+| --- | --- | --- |
+| ![训练册](docs/screenshots/timeline.png) | ![分享卡](docs/screenshots/share.png) | ![进步](docs/screenshots/progress.png) |
+
 ## 技术栈
 
 - 客户端：Vue 3、uni-app、TypeScript
@@ -28,7 +38,7 @@ server/    服务端源码、测试、管理后台与 .env.example
 docs/      产品原则、技术方案、数据库说明、档位规则、编码规范
 ```
 
-演示用训练照片是仓库内生成的几何占位图，不含人物或第三方照片。
+仓库内演示训练照片是几何占位图。上面的界面截图来自实际产品界面。
 
 ## 本地启动
 
