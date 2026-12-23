@@ -14,60 +14,60 @@ export interface PhotoAssetSourceMapping {
   readonly sha256: string;
 }
 
-/** 演示照片映射到 app/src/assets/design-system 下的原创占位图。 */
+/** 演示照片映射到 app/src/assets/design-system 下的真实训练照片。 */
 export const PHOTO_ASSET_SOURCE_MAP: readonly PhotoAssetSourceMapping[] = deepFreeze([
   {
     photoId: "p-e14-main",
     assetId: "e14",
     sourceFile: "src/assets/design-system/entry-e14-squat-60kg.jpg",
-    sha256: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+    sha256: "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78",
   },
   {
     photoId: "p-e14-equipment",
     assetId: "e1019",
     sourceFile: "src/assets/design-system/entry-e1019-butterfly-machine.jpg",
-    sha256: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+    sha256: "33622b76348044447c973accfb3ad17e7a9d62fb42a39baac2a31fc16894d6a3",
   },
   {
     photoId: "p-e14-gym",
     assetId: "e1005",
     sourceFile: "src/assets/design-system/entry-e1005-first-gym-visit.jpg",
-    sha256: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+    sha256: "392c1f75a8d7d8105d707c32315907c0418b9bf3163796b88907470743a76a76",
   },
   {
     photoId: "p-e13-main",
     assetId: "e13",
     sourceFile: "src/assets/design-system/entry-e13-dumbbell-curl-12kg.jpg",
-    sha256: "7bccceb6386c159bda81ec14edfa6268aac588f39c1d94e72ea6a906fafe7caf",
+    sha256: "37fd036302e3f9c525d7634774fb7b94ec753ba8b07ac70bd678f13c576d3877",
   },
   {
     photoId: "p-e1026-main",
     assetId: "e1026",
     sourceFile: "src/assets/design-system/entry-e1026-bench-rack.jpg",
-    sha256: "a31a7f8bff4db71bdf257092dbfef6974bcfd9ff31bca7fef759d18e2657fa11",
+    sha256: "ed1568e808a2fa452848a40cb6c8830661aa159f4370afe7b165a353d8e20140",
   },
   {
     photoId: "p-e1019-main",
     assetId: "e1019",
     sourceFile: "src/assets/design-system/entry-e1019-butterfly-machine.jpg",
-    sha256: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+    sha256: "33622b76348044447c973accfb3ad17e7a9d62fb42a39baac2a31fc16894d6a3",
   },
   {
     photoId: "p-e1005-main",
     assetId: "e1005",
     sourceFile: "src/assets/design-system/entry-e1005-first-gym-visit.jpg",
-    sha256: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+    sha256: "392c1f75a8d7d8105d707c32315907c0418b9bf3163796b88907470743a76a76",
   },  {
     photoId: "p-capture-preview",
     assetId: "e14",
     sourceFile: "src/assets/design-system/entry-e14-squat-60kg.jpg",
-    sha256: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+    sha256: "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78",
   },
   {
     photoId: "p-share-hero",
     assetId: "e14",
     sourceFile: "src/assets/design-system/entry-e14-squat-60kg.jpg",
-    sha256: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+    sha256: "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78",
   },
 ]);
 
@@ -87,7 +87,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: -0.8,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+    checksum: "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78",
   },
   {
     id: "p-e14-equipment",
@@ -104,7 +104,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: 1.2,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+    checksum: "33622b76348044447c973accfb3ad17e7a9d62fb42a39baac2a31fc16894d6a3",
   },
   {
     id: "p-e14-gym",
@@ -121,7 +121,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: -1.4,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+    checksum: "392c1f75a8d7d8105d707c32315907c0418b9bf3163796b88907470743a76a76",
   },
   {
     id: "p-e13-main",
@@ -138,7 +138,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: 0,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "7bccceb6386c159bda81ec14edfa6268aac588f39c1d94e72ea6a906fafe7caf",
+    checksum: "37fd036302e3f9c525d7634774fb7b94ec753ba8b07ac70bd678f13c576d3877",
   },
   {
     id: "p-e1026-main",
@@ -155,7 +155,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: 0,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "a31a7f8bff4db71bdf257092dbfef6974bcfd9ff31bca7fef759d18e2657fa11",
+    checksum: "ed1568e808a2fa452848a40cb6c8830661aa159f4370afe7b165a353d8e20140",
   },
   {
     id: "p-e1019-main",
@@ -172,7 +172,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: 0,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca",
+    checksum: "33622b76348044447c973accfb3ad17e7a9d62fb42a39baac2a31fc16894d6a3",
   },
   {
     id: "p-e1005-main",
@@ -189,7 +189,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: 0,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0",
+    checksum: "392c1f75a8d7d8105d707c32315907c0418b9bf3163796b88907470743a76a76",
   },  {
     id: "p-capture-preview",
     entryId: "e14",
@@ -205,7 +205,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: -0.8,
     source: "camera",
     uploadState: "local",
-    checksum: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+    checksum: "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78",
   },
   {
     id: "p-share-hero",
@@ -222,7 +222,7 @@ export const PHOTO_ASSETS: readonly PhotoAsset[] = deepFreeze([
     rotationDeg: -0.8,
     source: "camera",
     uploadState: "uploaded",
-    checksum: "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436",
+    checksum: "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78",
   },
 ]);
 

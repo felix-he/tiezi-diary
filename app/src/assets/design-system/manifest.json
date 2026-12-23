@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "source": "original-placeholder",
-  "extraction": "Public snapshot uses original geometric placeholder JPEGs. No third-party photos.",
+  "source": "repository-demo-photos",
+  "extraction": "Public snapshot keeps the repository demo training photos.",
   "totals": {
     "uniqueAssets": 6,
     "uniqueRasterAssets": 5,
@@ -13,50 +13,50 @@
       "file": "entry-e1005-first-gym-visit.jpg",
       "kind": "photo",
       "mime": "image/jpeg",
-      "bytes": 10393,
+      "bytes": 47315,
       "height": 360,
       "width": 640,
-      "sha256": "e5a18ed5004ffcc0645c472f7aa83a12cac4208ac3d5dcbee47d11afc85763c0"
+      "sha256": "392c1f75a8d7d8105d707c32315907c0418b9bf3163796b88907470743a76a76"
     },
     {
       "id": "e1019",
       "file": "entry-e1019-butterfly-machine.jpg",
       "kind": "photo",
       "mime": "image/jpeg",
-      "bytes": 9007,
+      "bytes": 29505,
       "height": 426,
       "width": 640,
-      "sha256": "5536dd09338e69ead323b7478b9051d13704c0acf303f3b18f2ed85d4b98faca"
+      "sha256": "33622b76348044447c973accfb3ad17e7a9d62fb42a39baac2a31fc16894d6a3"
     },
     {
       "id": "e1026",
       "file": "entry-e1026-bench-rack.jpg",
       "kind": "photo",
       "mime": "image/jpeg",
-      "bytes": 11121,
+      "bytes": 90553,
       "height": 480,
       "width": 640,
-      "sha256": "a31a7f8bff4db71bdf257092dbfef6974bcfd9ff31bca7fef759d18e2657fa11"
+      "sha256": "ed1568e808a2fa452848a40cb6c8830661aa159f4370afe7b165a353d8e20140"
     },
     {
       "id": "e13",
       "file": "entry-e13-dumbbell-curl-12kg.jpg",
       "kind": "photo",
       "mime": "image/jpeg",
-      "bytes": 8647,
+      "bytes": 24232,
       "height": 427,
       "width": 640,
-      "sha256": "7bccceb6386c159bda81ec14edfa6268aac588f39c1d94e72ea6a906fafe7caf"
+      "sha256": "37fd036302e3f9c525d7634774fb7b94ec753ba8b07ac70bd678f13c576d3877"
     },
     {
       "id": "e14",
       "file": "entry-e14-squat-60kg.jpg",
       "kind": "photo",
       "mime": "image/jpeg",
-      "bytes": 9240,
+      "bytes": 44103,
       "height": 427,
       "width": 640,
-      "sha256": "f9409e04a1445dfadb93deab380af645c925d88a93851816e03634016475c436"
+      "sha256": "1484fae5f236c03f86c5cefc37bf041cb8f9dccfed955ac63bd13c7926cc3d78"
     },
     {
       "id": "paper-noise",
