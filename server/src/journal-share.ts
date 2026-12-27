@@ -2,6 +2,7 @@
 import { journalPhoto } from "./journal-media";
 import { canReuseJournalDocument, getJournalDocumentById, JournalError, type JournalDocument } from "./journal-service";
 import { SHARE_PHOTO_WIDTH, thumbForShare } from "./image-resize";
+import { durationFields, logEvent, sanitizeError, SLOW_MEDIA_MS } from "./logger";
 import { escapeHtml } from "./share-sanitize";
 import { screenshotShareCard } from "./share-screenshot";
 
@@ -32,12 +33,17 @@ async function renderJournalCard(document: JournalDocument, layout: ShareLayout)
 
 /** 鉴权后的分享只使用当前修订号，渲染中有隐去或修订也须重新确认。 */
 export async function exportJournalCard(userId: number, id: number, revision: number, layout: ShareLayout): Promise<Buffer> {
+  const started = Date.now();
   const document = getJournalDocumentById(userId, id);
   if (document.revision !== revision) throw new JournalError(409, "日记已更新，请刷新后再分享");
   if (!canReuseJournalDocument(document)) throw new JournalError(409, "请先修订含隐去来源的日记，再分享新版本");
   let jpeg: Buffer;
   try { jpeg = await screenshotShareCard(await renderJournalCard(document, layout)); }
   catch (error) {
+    logEvent("error", "journal_share_fail", {
+      uid: userId, documentId: id, layout, error: sanitizeError(error),
+      ...durationFields(Date.now() - started, SLOW_MEDIA_MS),
+    });
     if (error instanceof JournalError) throw error;
     throw new JournalError(503, "暂时无法生成分享图，请稍后重试");
   }
@@ -45,5 +51,8 @@ export async function exportJournalCard(userId: number, id: number, revision: nu
   if (!canReuseJournalDocument(current) || JSON.stringify(current) !== JSON.stringify(document)) {
     throw new JournalError(409, "日记已更新，请刷新后再分享");
   }
+  logEvent("info", "journal_share", {
+    uid: userId, documentId: id, layout, ...durationFields(Date.now() - started, SLOW_MEDIA_MS),
+  });
   return jpeg;
 }

@@ -1,6 +1,7 @@
 /** 处理日期会话、来源校验、当前日记快照和可重放的写入。 */
 import { createHash } from "node:crypto";
 import { getDb, nowIso } from "./db";
+import { logEvent, sanitizeError } from "./logger";
 import { recordJournalModelWrite } from "./plan-service";
 import { isJournalPhotoRef, journalReferences, validateJournalSnapshot, type JournalSnapshot } from "./markdown-diary";
 
@@ -227,16 +228,38 @@ export function putJournalDraft(thread: Thread, snapshot: JournalSnapshot, versi
   return draft;
 }
 
+/** 业务冲突不算存储故障，避免把 409 记成写盘失败。 */
+function logStorageFailure(uid: number, threadId: string, error: unknown): void {
+  if (error instanceof JournalError) return;
+  logEvent("error", "journal_storage_fail", { uid, threadId, error: sanitizeError(error) });
+}
+
 /** 保存用户在界面编辑的稿件版本，允许跨端和下轮聊天继续编辑。 */
 export function saveJournalDraft(operation: Operation & Versions, snapshot: JournalSnapshot): { draft: JournalDraft } {
-  return getDb().transaction(() => {
-    const op = readJournalOperation(operation, { kind: "edit_draft", ...operation, snapshot });
-    if (op.row?.result_json) return JSON.parse(op.row.result_json);
-    journalState(operation, operation);
-    const result = { draft: putJournalDraft(operation, snapshot, operation, false) };
-    writeJournalOperation(operation, op.hash, result);
+  let wrote = false;
+  let created = false;
+  try {
+    const result = getDb().transaction(() => {
+      const op = readJournalOperation(operation, { kind: "edit_draft", ...operation, snapshot });
+      if (op.row?.result_json) return JSON.parse(op.row.result_json) as { draft: JournalDraft };
+      const prior = getJournalDraft(operation);
+      journalState(operation, operation);
+      const saved = { draft: putJournalDraft(operation, snapshot, operation, false) };
+      writeJournalOperation(operation, op.hash, saved);
+      wrote = true;
+      created = !prior;
+      return saved;
+    });
+    if (wrote) {
+      logEvent("info", created ? "journal_draft_create" : "journal_draft_update", {
+        uid: operation.userId, threadId: operation.threadId, revision: result.draft.revision,
+      });
+    }
     return result;
-  });
+  } catch (error) {
+    logStorageFailure(operation.userId, operation.threadId, error);
+    throw error;
+  }
 }
 
 /** 原样覆盖当前日记快照，递增冲突修订号并提交回执。 */
@@ -271,16 +294,34 @@ export function journalSnapshot(value: JournalSnapshot): JournalSnapshot {
 
 /** 独立保存入口直接写用户确认的内容，重放返回原回执。 */
 export function saveJournalDocument(input: Operation & Versions, snapshot: JournalSnapshot, documentId?: number): JournalDocument {
-  return getDb().transaction(() => {
-    const operation = readJournalOperation(input, { kind: "save", ...input, documentId, snapshot });
-    if (operation.row?.result_json) return JSON.parse(operation.row.result_json);
-    const { document, draft } = journalState(input, input);
-    if (document?.id !== documentId) throw new JournalError(documentId === undefined ? 409 : 404, "日记与当前会话不匹配");
-    const saved = publishJournalSnapshot({ userId: input.userId, threadId: input.threadId }, snapshot, document,
-      draft?.modelWritten === true && draft.markdown === snapshot.markdown);
-    writeJournalOperation(input, operation.hash, saved);
+  let wrote = false;
+  let created = false;
+  let draftDeleted = false;
+  try {
+    const saved = getDb().transaction(() => {
+      const operation = readJournalOperation(input, { kind: "save", ...input, documentId, snapshot });
+      if (operation.row?.result_json) return JSON.parse(operation.row.result_json) as JournalDocument;
+      const { document, draft } = journalState(input, input);
+      if (document?.id !== documentId) throw new JournalError(documentId === undefined ? 409 : 404, "日记与当前会话不匹配");
+      const published = publishJournalSnapshot({ userId: input.userId, threadId: input.threadId }, snapshot, document,
+        draft?.modelWritten === true && draft.markdown === snapshot.markdown);
+      writeJournalOperation(input, operation.hash, published);
+      wrote = true;
+      created = !document;
+      draftDeleted = Boolean(draft);
+      return published;
+    });
+    if (wrote) {
+      logEvent("info", created ? "journal_document_create" : "journal_document_update", {
+        uid: input.userId, threadId: input.threadId, documentId: saved.id, revision: saved.revision,
+      });
+      if (draftDeleted) logEvent("info", "journal_draft_delete", { uid: input.userId, threadId: input.threadId });
+    }
     return saved;
-  });
+  } catch (error) {
+    logStorageFailure(input.userId, input.threadId, error);
+    throw error;
+  }
 }
 
 /** 校验单次发言仅含合法文字及至多三张上传照片。 */

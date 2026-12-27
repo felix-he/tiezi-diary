@@ -7,6 +7,7 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { config } from "./config";
 import { getDb, nowIso, type UserRow } from "./db";
+import { logEvent, sanitizeError } from "./logger";
 import { normalizePenStyle, type PenStyle } from "./pen-style";
 
 export type AuthPayload = { openid: string; uid: number };
@@ -68,13 +69,21 @@ async function code2session(
     `https://api.weixin.qq.com/sns/jscode2session?appid=${encodeURIComponent(config.wxAppId)}` +
     `&secret=${encodeURIComponent(config.wxSecret)}` +
     `&js_code=${encodeURIComponent(code)}&grant_type=authorization_code`;
-  const resp = await fetch(url);
+  let resp: globalThis.Response;
+  try {
+    resp = await fetch(url);
+  } catch (error) {
+    logEvent("error", "wx_api_fail", { api: "code2session", error: sanitizeError(error) });
+    throw error;
+  }
   const data = (await resp.json()) as { openid?: string; session_key?: string; errcode?: number; errmsg?: string };
   if (!data.openid) {
-    throw Object.assign(new Error(data.errmsg || "code2session failed"), {
+    const error = Object.assign(new Error(data.errmsg || "code2session failed"), {
       status: 400,
       code: data.errcode,
     });
+    logEvent("error", "wx_api_fail", { api: "code2session", error: sanitizeError(error) });
+    throw error;
   }
   return { openid: data.openid, session_key: data.session_key };
 }

@@ -1,6 +1,7 @@
 /** GET /api/wxacode：鉴权后取微信无限小程序码。 */
 import { Router } from "express";
 import { authRequired, type AuthedRequest } from "../auth";
+import { logEvent, sanitizeError } from "../logger";
 import { getUnlimitedWxaCode } from "../wx";
 
 export const wxacodeRouter = Router();
@@ -18,6 +19,7 @@ wxacodeRouter.get("/", async (req: AuthedRequest, res) => {
     res.setHeader("Cache-Control", "private, max-age=3600");
     res.send(buf);
   } catch (e) {
+    logEvent("error", "wx_api_fail", { api: "wxacode", uid: req.auth?.uid, error: sanitizeError(e) });
     const status = (e as { status?: number }).status || 502;
     res.status(status).json({
       error: "wxacode_failed",

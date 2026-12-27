@@ -1,6 +1,7 @@
 /** Playwright 截 #share-card。测试可注入 impl，避免启动 Chromium。 */
 import type { Browser } from "playwright";
 import { SHARE_SHOT_DPR } from "./image-resize";
+import { logEvent, sanitizeError } from "./logger";
 
 export type ShareScreenshotFn = (html: string) => Promise<Buffer>;
 
@@ -79,6 +80,7 @@ export async function screenshotShareCard(html: string): Promise<Buffer> {
   try {
     return await playwrightShot(html);
   } catch (e) {
+    logEvent("error", "journal_share_fail", { error: sanitizeError(e), failStage: "renderer" });
     throw Object.assign(
       new Error(e instanceof Error ? e.message : "share screenshot failed"),
       { status: 503, kind: "renderer" }

@@ -64,7 +64,9 @@ test("DeepSeek retries a draft with unsupported feelings using SDK tool receipts
   });
   const tokens: string[] = [];
   const result = await deepSeekJournalModel(baseContext, (text) => tokens.push(text));
-  assert.deepEqual(result, { reply: "整理好了", draft, save: true });
+  assert.equal(result.reply, "整理好了");
+  assert.deepEqual(result.draft, draft);
+  assert.equal(result.save, true);
   assert.deepEqual(tokens, ["整理", "好了"]);
   assert.equal(requests[0].thinking.type, "disabled");
   assert.match(JSON.stringify(requests[0].messages), /安静记录/);

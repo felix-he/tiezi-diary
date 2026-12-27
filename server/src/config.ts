@@ -11,7 +11,7 @@ const inNodeTest = Boolean(process.env.NODE_TEST_CONTEXT) || process.env.npm_lif
 if (!inNodeTest) dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
 /**
- * 单测强制使用临时库，隔离 dotenv 指向的开发数据。
+ * 单测强制使用临时库和临时日志目录，隔离 dotenv 指向的开发数据。
  *
  * 同理，MOCK_WX_OPENID 是开发机上的固定身份（让清缓存后仍是同一个人），
  * 单测依赖「不同 installId 派生不同 openid」，必须清掉。
@@ -21,6 +21,7 @@ function isolateDbForTests(): void {
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiezi-test-"));
   process.env.DB_PATH = path.join(dir, "tiezi.db");
+  process.env.LOG_DIR = path.join(dir, "logs");
   delete process.env.MOCK_WX_OPENID;
   process.env.WX_APPID = "";
   process.env.WX_SECRET = "";
@@ -54,6 +55,15 @@ export const config = {
     return (process.env.DEEPSEEK_MODEL || "deepseek-flash").trim();
   },
   dbPath: process.env.DB_PATH || path.resolve(process.cwd(), "data", "tiezi.db"),
+  /** 应用 JSON 日志目录；相对路径相对进程 cwd。生产默认即 server/logs。 */
+  get logDir() {
+    const raw = (process.env.LOG_DIR || "logs").trim() || "logs";
+    return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
+  },
+  /** pino 级别，默认 info。 */
+  get logLevel() {
+    return (process.env.LOG_LEVEL || "info").trim() || "info";
+  },
   get mockWx() {
     return process.env.MOCK_WX === "1" || process.env.MOCK_WX === "true";
   },

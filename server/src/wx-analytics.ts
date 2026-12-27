@@ -3,6 +3,7 @@
  */
 import { config } from "./config";
 import { getDb, nowIso } from "./db";
+import { logEvent, sanitizeError } from "./logger";
 import { getAccessToken } from "./wx";
 import { addDaysYmd, shanghaiYmd, ymdRangeInclusive } from "./admin-time";
 
@@ -97,7 +98,8 @@ async function postWxJson<T>(
   let token: string;
   try {
     token = await getToken();
-  } catch {
+  } catch (error) {
+    logEvent("error", "wx_api_fail", { api: "analytics_token", error: sanitizeError(error) });
     return null;
   }
   const full =
@@ -109,9 +111,15 @@ async function postWxJson<T>(
       body: JSON.stringify(body),
     });
     const data = (await resp.json()) as T & { errcode?: number };
-    if (!resp.ok || (data.errcode && data.errcode !== 0)) return null;
+    if (!resp.ok || (data.errcode && data.errcode !== 0)) {
+      logEvent("error", "wx_api_fail", {
+        api: "analytics", status: resp.status, ...(data.errcode ? { errCode: data.errcode } : {}),
+      });
+      return null;
+    }
     return data;
-  } catch {
+  } catch (error) {
+    logEvent("error", "wx_api_fail", { api: "analytics", error: sanitizeError(error) });
     return null;
   }
 }

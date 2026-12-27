@@ -1,5 +1,6 @@
 /** 用户主动保存的长期记忆、模型可见范围和按账号执行的内容删除。 */
 import { getDb, nowIso } from "./db";
+import { logEvent, sanitizeError } from "./logger";
 import { advanceJournalDraftRevision, getJournalDraft, JournalError, type JournalChatMessage, type Thread } from "./journal-service";
 import { isJournalPhotoRef, type JournalSnapshot } from "./markdown-diary";
 
@@ -84,8 +85,27 @@ function hidePhotoReplies(thread: Thread, originalId: number): void {
     .run(thread.userId, thread.threadId, originalId);
 }
 
+/** 只取草稿线程和修订号，供提交后记账，正文不写入日志。 */
+function listDraftMeta(userId: number): { threadId: string; revision: number }[] {
+  return getDb().prepare("SELECT thread_id, snapshot_json FROM journal_drafts WHERE user_id=?").all(userId).map((row) => {
+    const snapshot = JSON.parse(String(row.snapshot_json)) as { revision?: number };
+    return { threadId: String(row.thread_id), revision: Number(snapshot.revision ?? 0) };
+  });
+}
+
+/** 事务提交后按草稿是否还在、修订号是否变化记录删除或更新。 */
+function logDraftMutations(uid: number, before: { threadId: string; revision: number }[]): void {
+  const after = new Map(listDraftMeta(uid).map((item) => [item.threadId, item.revision]));
+  for (const item of before) {
+    const revision = after.get(item.threadId);
+    if (revision === undefined) logEvent("info", "journal_draft_delete", { uid, threadId: item.threadId, revision: item.revision });
+    else if (revision !== item.revision) logEvent("info", "journal_draft_update", { uid, threadId: item.threadId, revision });
+  }
+}
+
 /** 用户更正或遗忘时阻止旧上下文的在途回复再次写入。 */
 export function changeJournalMemory(userId: number, id: number, content?: string): void {
+  const drafts = listDraftMeta(userId);
   getDb().transaction(() => {
     const db = getDb();
     const source = db.prepare(`
@@ -98,10 +118,12 @@ export function changeJournalMemory(userId: number, id: number, content?: string
     else db.prepare("UPDATE journal_memories SET content=?,updated_at=? WHERE id=?").run(content, nowIso(), id);
     invalidatePrivacy(userId, Number(source.id), String(source.thread_id));
   });
+  logDraftMutations(userId, drafts);
 }
 
 /** 明确隐去或解除单条消息。记忆单独管理，隐去时移除依赖该原话的旧记忆。 */
 export function setJournalChatVisibility(userId: number, messageId: number, hidden: boolean): void {
+  const drafts = listDraftMeta(userId);
   getDb().transaction(() => {
     const db = getDb();
     const row = db.prepare("SELECT * FROM chat_messages WHERE user_id=? AND id=?").get(userId, messageId);
@@ -121,6 +143,7 @@ export function setJournalChatVisibility(userId: number, messageId: number, hidd
       )`).run(userId, row.thread_id, row.operation_id);
     }
   });
+  if (hidden) logDraftMutations(userId, drafts);
 }
 
 /** 聊天日期不依赖是否已经写成日记。 */
@@ -188,23 +211,35 @@ function clearDraft({ userId, threadId }: Thread): void {
 
 /** 删除一条消息或整日聊天。删除用户原话时，铁子同轮回复仍可见但不再进入模型。 */
 export function removeJournalChat(userId: number, target: number | string): void {
-  getDb().transaction(() => {
-    const db = getDb();
-    const byId = typeof target === "number";
-    const rows = db.prepare(`
-      SELECT id,thread_id,operation_id,role FROM chat_messages WHERE user_id=? AND ${byId ? "id" : "thread_id"}=?
-    `).all(userId, target);
-    if (!rows.length) throw new JournalError(404, "这段聊天不存在");
-    const thread = { userId, threadId: String(rows[0].thread_id) };
-    const removed = new Set(rows.map((row) => String(row.id)));
-    invalidateReceipts(thread);
-    for (const row of rows) invalidatePrivacy(userId, Number(row.id), thread.threadId);
-    if (byId && rows[0].role === "user") hideTurn(userId, Number(rows[0].id), thread.threadId, String(rows[0].operation_id));
-    db.prepare(`DELETE FROM chat_messages WHERE user_id=? AND ${byId ? "id" : "thread_id"}=?`).run(userId, target);
-    if (!byId || getJournalDraft(thread)?.sourceMessageIds.some((id) => removed.has(id))) clearDraft(thread);
-    cleanCurrentDocuments(thread, removed);
-    clearOrphanPhotos(thread);
-  });
+  let threadId = "";
+  const drafts = listDraftMeta(userId);
+  try {
+    getDb().transaction(() => {
+      const db = getDb();
+      const byId = typeof target === "number";
+      const rows = db.prepare(`
+        SELECT id,thread_id,operation_id,role FROM chat_messages WHERE user_id=? AND ${byId ? "id" : "thread_id"}=?
+      `).all(userId, target);
+      if (!rows.length) throw new JournalError(404, "这段聊天不存在");
+      const thread = { userId, threadId: String(rows[0].thread_id) };
+      threadId = thread.threadId;
+      const removed = new Set(rows.map((row) => String(row.id)));
+      invalidateReceipts(thread);
+      for (const row of rows) invalidatePrivacy(userId, Number(row.id), thread.threadId);
+      if (byId && rows[0].role === "user") hideTurn(userId, Number(rows[0].id), thread.threadId, String(rows[0].operation_id));
+      db.prepare(`DELETE FROM chat_messages WHERE user_id=? AND ${byId ? "id" : "thread_id"}=?`).run(userId, target);
+      if (!byId || getJournalDraft(thread)?.sourceMessageIds.some((id) => removed.has(id))) clearDraft(thread);
+      cleanCurrentDocuments(thread, removed);
+      clearOrphanPhotos(thread);
+    });
+    logEvent("info", "journal_chat_delete", { uid: userId, threadId });
+    logDraftMutations(userId, drafts);
+  } catch (error) {
+    if (!(error instanceof JournalError)) {
+      logEvent("error", "journal_storage_fail", { uid: userId, threadId, error: sanitizeError(error) });
+    }
+    throw error;
+  }
 }
 
 /** 删除消息中的照片时保留文字。图片全部删除的纯照片消息同步撤销。 */
@@ -232,39 +267,63 @@ function detachPhoto(thread: Thread, ref: string): Set<string> {
 
 /** 显式删除照片覆盖原图及所有附件引用，正文不会因删图被模型重写。 */
 export function removeJournalPhoto(userId: number, ref: string): void {
-  getDb().transaction(() => {
-    const db = getDb();
-    const photo = isJournalPhotoRef(ref) && db.prepare("SELECT thread_id FROM journal_media WHERE user_id=? AND ref=?").get(userId, ref);
-    if (!photo) throw new JournalError(404, "照片不存在");
-    if (photo.thread_id) {
-      const thread = { userId, threadId: String(photo.thread_id) };
-      invalidateReceipts(thread);
-      const removed = detachPhoto(thread, ref);
-      cleanCurrentDocuments(thread, removed, ref);
-      const draft = getJournalDraft(thread);
-      if (draft && (draft.photoRefs.includes(ref) || draft.sourceMessageIds.some((id) => removed.has(id)))) {
-        draft.photoRefs = draft.photoRefs.filter((item) => item !== ref);
-        draft.sourceMessageIds = draft.sourceMessageIds.filter((id) => !removed.has(id));
-        draft.revision = advanceJournalDraftRevision(thread, draft.revision);
-        db.prepare("UPDATE journal_drafts SET snapshot_json=? WHERE user_id=? AND thread_id=?")
-          .run(JSON.stringify(draft), userId, thread.threadId);
+  let threadId: string | undefined;
+  const drafts = listDraftMeta(userId);
+  try {
+    getDb().transaction(() => {
+      const db = getDb();
+      const photo = isJournalPhotoRef(ref) && db.prepare("SELECT thread_id FROM journal_media WHERE user_id=? AND ref=?").get(userId, ref);
+      if (!photo) throw new JournalError(404, "照片不存在");
+      if (photo.thread_id) {
+        const thread = { userId, threadId: String(photo.thread_id) };
+        threadId = thread.threadId;
+        invalidateReceipts(thread);
+        const removed = detachPhoto(thread, ref);
+        cleanCurrentDocuments(thread, removed, ref);
+        const draft = getJournalDraft(thread);
+        if (draft && (draft.photoRefs.includes(ref) || draft.sourceMessageIds.some((id) => removed.has(id)))) {
+          draft.photoRefs = draft.photoRefs.filter((item) => item !== ref);
+          draft.sourceMessageIds = draft.sourceMessageIds.filter((id) => !removed.has(id));
+          draft.revision = advanceJournalDraftRevision(thread, draft.revision);
+          db.prepare("UPDATE journal_drafts SET snapshot_json=? WHERE user_id=? AND thread_id=?")
+            .run(JSON.stringify(draft), userId, thread.threadId);
+        }
       }
+      db.prepare("DELETE FROM journal_media WHERE user_id=? AND ref=?").run(userId, ref);
+    });
+    logEvent("info", "journal_photo_delete", { uid: userId, ...(threadId ? { threadId } : {}) });
+    logDraftMutations(userId, drafts);
+  } catch (error) {
+    if (!(error instanceof JournalError)) {
+      logEvent("error", "journal_storage_fail", { uid: userId, error: sanitizeError(error) });
     }
-    db.prepare("DELETE FROM journal_media WHERE user_id=? AND ref=?").run(userId, ref);
-  });
+    throw error;
+  }
 }
 
 /** 删除整篇日记前核对客户端看到的修订号。原始聊天独立保留。 */
 export function removeJournalDocument(userId: number, id: number, expectedRevision: number): void {
-  getDb().transaction(() => {
-    const db = getDb();
-    const row = db.prepare("SELECT thread_id,revision FROM journal_documents WHERE id=? AND user_id=?").get(id, userId);
-    if (!row) throw new JournalError(404, "日记不存在");
-    if (row.revision !== expectedRevision) throw new JournalError(409, "日记有新版本，请刷新后再删除");
-    const thread = { userId, threadId: String(row.thread_id) };
-    invalidateReceipts(thread);
-    clearDraft(thread);
-    db.prepare("DELETE FROM journal_documents WHERE id=?").run(id);
-    clearOrphanPhotos(thread);
-  });
+  let threadId = "";
+  const drafts = listDraftMeta(userId);
+  try {
+    getDb().transaction(() => {
+      const db = getDb();
+      const row = db.prepare("SELECT thread_id,revision FROM journal_documents WHERE id=? AND user_id=?").get(id, userId);
+      if (!row) throw new JournalError(404, "日记不存在");
+      if (row.revision !== expectedRevision) throw new JournalError(409, "日记有新版本，请刷新后再删除");
+      const thread = { userId, threadId: String(row.thread_id) };
+      threadId = thread.threadId;
+      invalidateReceipts(thread);
+      clearDraft(thread);
+      db.prepare("DELETE FROM journal_documents WHERE id=?").run(id);
+      clearOrphanPhotos(thread);
+    });
+    logEvent("info", "journal_document_delete", { uid: userId, threadId, documentId: id });
+    logDraftMutations(userId, drafts);
+  } catch (error) {
+    if (!(error instanceof JournalError)) {
+      logEvent("error", "journal_storage_fail", { uid: userId, documentId: id, error: sanitizeError(error) });
+    }
+    throw error;
+  }
 }

@@ -18,7 +18,8 @@ export type JournalModelContext = {
   writingStyle: PenStyle;
 };
 
-export type JournalModelResult = { reply: string; draft?: JournalSnapshot; save?: boolean };
+export type JournalTokenUsage = { inputTokens?: number; outputTokens?: number; totalTokens?: number };
+export type JournalModelResult = { reply: string; draft?: JournalSnapshot; save?: boolean; usage?: JournalTokenUsage };
 export type JournalModel = (context: JournalModelContext, delta?: (text: string) => void) => Promise<JournalModelResult>;
 
 const system = [
@@ -59,6 +60,19 @@ function modelHistory(context: JournalModelContext, photoIds: Set<string>): Mode
     timeline.push({ role: "user", content });
   }
   return timeline.reverse();
+}
+
+/** 只取数值 token 用量；SDK 尚未给出或读取失败时省略该字段。 */
+async function readNumericUsage(result: { usage: PromiseLike<{ inputTokens?: number; outputTokens?: number; totalTokens?: number }> }): Promise<JournalTokenUsage | undefined> {
+  try {
+    const reported = await result.usage;
+    const usage = {
+      inputTokens: reported.inputTokens, outputTokens: reported.outputTokens, totalTokens: reported.totalTokens,
+    };
+    return [usage.inputTokens, usage.outputTokens, usage.totalTokens].some((value) => typeof value === "number") ? usage : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** 执行模型工具循环，只有通过写作校验的快照才能交给入册服务。 */
@@ -170,10 +184,13 @@ export const deepSeekJournalModel: JournalModel = async (context, delta) => {
     if (ungroundedDraft && !draft) throw new JournalError(502, "草稿里的感受没有原话依据，原话已保留，请重试");
     if (!reply.trim() && !draft && !save) throw new JournalError(502, "铁子这次没有生成回复，请重试");
     recordAiCall("talk", "ok");
-    return { reply, draft, save };
+    const usage = await readNumericUsage(result);
+    return usage ? { reply, draft, save, usage } : { reply, draft, save };
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     recordAiCall("talk", timedOut ? "timeout" : "fail");
+    const usage = await readNumericUsage(result);
+    if (usage && error && typeof error === "object") Object.assign(error, { usage });
     throw error;
   }
 };

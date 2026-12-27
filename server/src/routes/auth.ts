@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { authRequired, loginWithCode, type AuthedRequest } from "../auth";
 import { getDb } from "../db";
+import { logEvent, sanitizeError } from "../logger";
 
 export const authRouter = Router();
 
@@ -17,6 +18,7 @@ authRouter.post("/login", async (req, res) => {
     const result = await loginWithCode(code, installId);
     res.json(result);
   } catch (e) {
+    logEvent("error", "wx_api_fail", { api: "login", error: sanitizeError(e) });
     const status = (e as { status?: number }).status || 500;
     res.status(status).json({
       error: "login_failed",
