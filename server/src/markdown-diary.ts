@@ -2,29 +2,26 @@
 
 export const MARKDOWN_DIARY_MAX_LENGTH = 100_000;
 
+/** 列表标题从正文第一句截短时的最大字符数（约 18–24 个汉字）。 */
+export const JOURNAL_LIST_TITLE_MAX = 24;
+
+/** 去掉简单 Markdown 后取第一句，供无一级标题且无 title 的旧稿展示。 */
+export function inferJournalListTitle(markdownBody: string): string {
+  const plain = markdownBody.split(/\r?\n/).map((line) => line
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/, "")
+    .replace(/[*_`]/g, "").trim()).find(Boolean) ?? "";
+  if (!plain) return "";
+  const first = /[。.!！?？…]/.test(plain) ? (plain.split(/[。.!！?？…]+/)[0]?.trim() ?? plain) : plain;
+  return Array.from(first).slice(0, JOURNAL_LIST_TITLE_MAX).join("");
+}
+
 export type JournalSnapshot = {
   markdown: string;
   title?: string;
   sourceMessageIds: string[];
   photoRefs: string[];
 };
-
-// 模型负责标注主观表述。少量高信号措辞用于捕捉未标注的常见情况。
-const subjectiveCue = /感觉|感到|觉得|心情|成就感|满足感|挺充实|很充实|很开心|很满足|很满意/;
-
-/** 模型新增的主观表达必须逐字来自采用的原话，原稿中的措辞可照录。 */
-export function hasGroundedJournalSubjectivity(snapshot: JournalSnapshot, quotes: unknown,
-  sources: readonly string[], prior?: JournalSnapshot): boolean {
-  const text = [snapshot.title, snapshot.markdown].filter(Boolean).join("\n");
-  const previous = [prior?.title, prior?.markdown].filter(Boolean).join("\n");
-  if (!Array.isArray(quotes) || !quotes.every((quote): quote is string =>
-    typeof quote === "string" && Boolean(quote.trim()) && text.includes(quote) &&
-    (previous.includes(quote) || sources.some((source) => source.includes(quote))))) return false;
-  return text.split(/[。！？；，、!?;\n]/).every((segment) => {
-    const wording = segment.replace(/^\s*(?:(?:#{1,6}|>|[-*+]|\d+\.)\s+)*/, "").trim();
-    return !subjectiveCue.test(wording) || previous.includes(wording) || quotes.some((quote) => quote.includes(wording));
-  });
-}
 
 /** 校验不透明媒体 ID，避免将文件路径和外部地址当成私有引用。 */
 export function isJournalPhotoRef(value: unknown): value is string {
@@ -41,13 +38,22 @@ export function journalReferences(value: unknown, photos: boolean): string[] {
   return value as string[];
 }
 
-/** 校验完整快照。更新可以主动移除已有图片、来源或标题。 */
-export function validateJournalSnapshot(input: Record<string, unknown>): JournalSnapshot {
+export type ValidateJournalSnapshotOptions = { requireTitle?: boolean };
+
+/** 校验完整快照。更新可以主动移除已有图片、来源或标题；新草稿可要求非空 title。 */
+export function validateJournalSnapshot(
+  input: Record<string, unknown>,
+  options?: ValidateJournalSnapshotOptions,
+): JournalSnapshot {
   const { markdown, title } = input;
   if (typeof markdown !== "string" || !markdown.trim() || markdown.length > MARKDOWN_DIARY_MAX_LENGTH || markdown.includes("\0")) {
     throw new TypeError("日记正文为空或超出长度限制");
   }
-  if (title !== undefined && (typeof title !== "string" || title.length > 200 || title.includes("\0"))) {
+  if (options?.requireTitle) {
+    if (typeof title !== "string" || !title.trim() || title.length > 200 || title.includes("\0")) {
+      throw new TypeError("日记标题无效");
+    }
+  } else if (title !== undefined && (typeof title !== "string" || title.length > 200 || title.includes("\0"))) {
     throw new TypeError("日记标题无效");
   }
   return {

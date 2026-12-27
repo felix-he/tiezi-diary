@@ -84,7 +84,12 @@ async function turn(req: AuthedRequest, res: Response, model?: JournalModel): Pr
     res.write(JSON.stringify(data) + "\n");
   };
   try {
-    const result = await runJournalTurn(input, model, stream ? (text) => emit({ type: "delta", text }) : undefined);
+    const result = await runJournalTurn(
+      input,
+      model,
+      stream ? (text) => emit({ type: "delta", text }) : undefined,
+      req.requestId,
+    );
     if (stream) { emit({ type: "result", ...result }); res.end(); }
     else if (!res.destroyed) res.json(result);
   } catch (error) {

@@ -36,6 +36,12 @@ function num(v: string | undefined, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+/** 正数配置项：缺失、非有限或 <=0 时回退默认值。 */
+function positiveNum(v: string | undefined, fallback: number): number {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 export const config = {
   /** 空字符串 = 监听所有网卡（与原先 app.listen(port) 一致）。生产建议 127.0.0.1。 */
   host: (process.env.HOST || "").trim(),
@@ -63,6 +69,14 @@ export const config = {
   /** pino 级别，默认 info。 */
   get logLevel() {
     return (process.env.LOG_LEVEL || "info").trim() || "info";
+  },
+  /** 应用日志按文件名日期保留天数（含今天），默认 7。 */
+  get logRetainDays() {
+    return positiveNum(process.env.LOG_RETAIN_DAYS, 7);
+  },
+  /** app 与 error 日志合计体积上限（MiB），默认 512。 */
+  get logSizeCapMiB() {
+    return positiveNum(process.env.LOG_SIZE_CAP_MIB, 512);
   },
   get mockWx() {
     return process.env.MOCK_WX === "1" || process.env.MOCK_WX === "true";

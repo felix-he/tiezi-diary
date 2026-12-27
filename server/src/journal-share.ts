@@ -4,6 +4,7 @@ import { canReuseJournalDocument, getJournalDocumentById, JournalError, type Jou
 import { SHARE_PHOTO_WIDTH, thumbForShare } from "./image-resize";
 import { durationFields, logEvent, sanitizeError, SLOW_MEDIA_MS } from "./logger";
 import { escapeHtml } from "./share-sanitize";
+import { inferJournalListTitle } from "./markdown-diary";
 import { screenshotShareCard } from "./share-screenshot";
 
 type ShareLayout = "hero" | "strip";
@@ -11,8 +12,8 @@ type ShareLayout = "hero" | "strip";
 /** Markdown 以文本节点进入 HTML，图片只来自服务端读取的已发布附件。 */
 async function renderJournalCard(document: JournalDocument, layout: ShareLayout): Promise<string> {
   const lead = /^#[ \t]+(.+)(?:\r?\n|$)/.exec(document.markdown);
-  const title = lead?.[1] || document.title || "训练日记";
   const raw = lead ? document.markdown.slice(lead[0].length) : document.markdown;
+  const title = lead?.[1].trim() || document.title?.trim() || inferJournalListTitle(raw) || "训练日记";
   const text = raw.split(/\r?\n/).map((line) => line
     .replace(/^#{1,6}[ \t]+/, "")
     .replace(/^\s*[-*+][ \t]+/, "• ")

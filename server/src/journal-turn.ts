@@ -4,11 +4,12 @@ import { config } from "./config";
 import { durationFields, logEvent, sanitizeError, SLOW_TURN_MS } from "./logger";
 import { assertAndConsumePhotos, PlanLimitError } from "./plan-service";
 import { deepSeekJournalModel, type JournalModel, type JournalModelResult, type JournalTokenUsage } from "./journal-model";
+import type { JournalSnapshot } from "./markdown-diary";
 import { journalMemoryContext } from "./journal-memory";
 import { journalHistory, journalModelMessages } from "./journal-context";
 import { normalizePenStyle } from "./pen-style";
 import {
-  canReuseJournalDocument, claimJournalPhotos, findJournalUserMessage, insertJournalMessage, JournalError, journalSnapshot, journalState,
+  canReuseJournalDocument, claimJournalPhotos, findJournalUserMessage, insertJournalMessage, JournalError, type JournalFailReason, journalSnapshot, journalState,
   journalTurnInput, publishJournalSnapshot, putJournalDraft, readJournalOperation, writeJournalOperation,
   type JournalChatMessage, type JournalDocument, type JournalDraft, type Operation, type Versions,
 } from "./journal-service";
@@ -17,6 +18,29 @@ type TurnInput = ReturnType<typeof journalTurnInput>;
 type TurnResult = { messages: JournalChatMessage[]; draft: JournalDraft | null; document?: JournalDocument };
 type Start = { replay: TurnResult } | { state: ReturnType<typeof journalState>; message: JournalChatMessage; hash: string };
 const runningThreads = new Set<string>();
+const DRAFT_UPDATED_FALLBACK = "日记草稿已更新。";
+const NO_NEW_DRAFT_REPLY = "这轮没有整理出新的日记内容。";
+
+/** 草稿正文与引用未变时，不得向用户暗示已更新。 */
+function draftContentChanged(prior: JournalDraft | null, proposed: JournalSnapshot): boolean {
+  if (!prior) return true;
+  return JSON.stringify(journalSnapshot(prior)) !== JSON.stringify(proposed);
+}
+
+function replyClaimsDraftUpdated(reply: string): boolean {
+  return /日记草稿已更新|草稿(已经|已)?更新/.test(reply);
+}
+
+function resolveTurnReply(output: JournalModelResult, draftWritten: boolean, document?: JournalDocument,
+  notice?: string, save = false): string {
+  const trimmed = output.reply.trim();
+  if (document) return "已收进训练册。";
+  if (notice) return notice;
+  if (save && !document) return trimmed || "这轮没有整理出可保存的更新。";
+  if (!trimmed) return draftWritten ? DRAFT_UPDATED_FALLBACK : NO_NEW_DRAFT_REPLY;
+  if (!draftWritten && replyClaimsDraftUpdated(trimmed)) return NO_NEW_DRAFT_REPLY;
+  return trimmed;
+}
 
 /** 消息与重试指纹同时入库，重复操作沿用已保存原话及计次。 */
 function startJournalTurn(input: TurnInput): Start {
@@ -43,8 +67,12 @@ function finishJournalTurn(input: TurnInput, start: Exclude<Start, { replay: Tur
     let document: JournalDocument | undefined;
     let proposed;
     try { proposed = output.draft ? journalSnapshot(output.draft) : undefined; }
-    catch { throw new JournalError(502, "铁子生成的草稿未通过检查，请重试"); }
+    catch {
+      throw new JournalError(502, "铁子生成的草稿未通过检查，请重试", { failReason: "draft_invalid" });
+    }
     const save = output.save === true;
+    let draftWritten = false;
+    const proposedChangesDraft = proposed ? draftContentChanged(state.draft, proposed) : false;
     let notice: string | undefined;
     if (save) {
       const visibleDocument = state.document && canReuseJournalDocument(state.document) ? state.document : undefined;
@@ -57,17 +85,18 @@ function finishJournalTurn(input: TurnInput, start: Exclude<Start, { replay: Tur
         } catch (error) {
           if (!(error instanceof PlanLimitError)) throw error;
           notice = error.message;
-          if (proposed) draft = putJournalDraft(input, proposed, input);
+          if (proposed && proposedChangesDraft) {
+            draft = putJournalDraft(input, proposed, input);
+            draftWritten = true;
+          }
         }
       }
       if (document) draft = null;
-    } else if (proposed) {
+    } else if (proposed && proposedChangesDraft) {
       draft = putJournalDraft(input, proposed, input);
+      draftWritten = true;
     }
-    let reply = output.reply.trim() || "日记草稿已更新。";
-    if (document) reply = "已收进训练册。";
-    else if (notice) reply = notice;
-    else if (save && !document) reply = notice ?? (output.reply.trim() || "这轮没有整理出可保存的更新。");
+    const reply = resolveTurnReply(output, draftWritten, document, notice, save);
     const response = {
       messages: [start.message, insertJournalMessage(input, "assistant", reply, [])], draft,
       ...(document ? { document } : {}),
@@ -81,6 +110,40 @@ function finishJournalTurn(input: TurnInput, start: Exclude<Start, { replay: Tur
 function turnFailStage(error: unknown, streamed: boolean): "timeout" | "stream" | "model" {
   if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) return "timeout";
   return streamed ? "stream" : "model";
+}
+
+/** 从错误上的显式码推导 failReason，不按用户可见文案匹配。 */
+function turnFailReason(error: unknown, streamed: boolean): JournalFailReason {
+  if (error instanceof JournalError && error.failReason) return error.failReason;
+  const tagged = error as { failReason?: JournalFailReason };
+  if (tagged.failReason) return tagged.failReason;
+  if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) return "timeout";
+  return streamed ? "stream" : "provider";
+}
+
+/** 模型成功返回后、持久化前的结果标记。 */
+function outputOutcomeFlags(output: JournalModelResult): { hadReply: boolean; hadDraft: boolean; hadSave: boolean } {
+  return {
+    hadReply: Boolean(output.reply.trim()),
+    hadDraft: Boolean(output.draft),
+    hadSave: output.save === true,
+  };
+}
+
+/** 模型层附带的回合结果标记，用于失败日志。 */
+function turnFailFlags(error: unknown): { hadReply?: boolean; hadDraft?: boolean; hadSave?: boolean } {
+  const fromJournal = error instanceof JournalError
+    ? { hadReply: error.hadReply, hadDraft: error.hadDraft, hadSave: error.hadSave }
+    : {};
+  const raw = error as { hadReply?: boolean; hadDraft?: boolean; hadSave?: boolean };
+  return {
+    ...(typeof fromJournal.hadReply === "boolean" ? { hadReply: fromJournal.hadReply } : {}),
+    ...(typeof fromJournal.hadDraft === "boolean" ? { hadDraft: fromJournal.hadDraft } : {}),
+    ...(typeof fromJournal.hadSave === "boolean" ? { hadSave: fromJournal.hadSave } : {}),
+    ...(typeof raw.hadReply === "boolean" && fromJournal.hadReply === undefined ? { hadReply: raw.hadReply } : {}),
+    ...(typeof raw.hadDraft === "boolean" && fromJournal.hadDraft === undefined ? { hadDraft: raw.hadDraft } : {}),
+    ...(typeof raw.hadSave === "boolean" && fromJournal.hadSave === undefined ? { hadSave: raw.hadSave } : {}),
+  };
 }
 
 /** 失败对象上若已有数值用量则带入失败日志，不转发其它字段。 */
@@ -109,7 +172,12 @@ function logTurnPersist(input: TurnInput, start: Exclude<Start, { replay: TurnRe
 }
 
 /** 保留原话供重试，模型失败或版本冲突时没有半次发布。 */
-export async function runJournalTurn(input: TurnInput, model: JournalModel = deepSeekJournalModel, delta?: (text: string) => void): Promise<TurnResult> {
+export async function runJournalTurn(
+  input: TurnInput,
+  model: JournalModel = deepSeekJournalModel,
+  delta?: (text: string) => void,
+  requestId?: string,
+): Promise<TurnResult> {
   const key = JSON.stringify([input.userId, input.threadId]);
   if (runningThreads.has(key)) throw new JournalError(409, "铁子正在回复这段会话，请稍后重试");
   runningThreads.add(key);
@@ -118,7 +186,10 @@ export async function runJournalTurn(input: TurnInput, model: JournalModel = dee
   try {
     const start = startJournalTurn(input);
     if ("replay" in start) return start.replay;
-    logEvent("info", "journal_turn_start", { uid: input.userId, threadId: input.threadId, model: config.deepseekModel });
+    logEvent("info", "journal_turn_start", {
+      uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
+      ...(requestId ? { requestId } : {}),
+    });
     const workingDocument = start.state.document && canReuseJournalDocument(start.state.document) ? start.state.document : undefined;
     const messages = journalModelMessages(input, start.message.id);
     const user = getDb().prepare("SELECT pen_style FROM users WHERE id=?").get(input.userId);
@@ -135,7 +206,11 @@ export async function runJournalTurn(input: TurnInput, model: JournalModel = dee
       const usage = usageFromError(error);
       logEvent("error", "journal_turn_fail", {
         uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
-        failStage: turnFailStage(error, streamed), error: sanitizeError(error),
+        ...(requestId ? { requestId } : {}),
+        failStage: turnFailStage(error, streamed),
+        failReason: turnFailReason(error, streamed),
+        ...turnFailFlags(error),
+        error: sanitizeError(error),
         ...(usage ? { usage } : {}),
         ...durationFields(Date.now() - started, SLOW_TURN_MS),
       });
@@ -147,14 +222,21 @@ export async function runJournalTurn(input: TurnInput, model: JournalModel = dee
       logTurnPersist(input, start, result);
       logEvent("info", "journal_turn_complete", {
         uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
+        ...(requestId ? { requestId } : {}),
         ...(output.usage ? { usage: output.usage } : {}),
         ...durationFields(Date.now() - started, SLOW_TURN_MS),
       });
       return result;
     } catch (error) {
       logEvent("error", "journal_turn_fail", {
-        uid: input.userId, threadId: input.threadId, model: config.deepseekModel, failStage: "persist",
-        error: sanitizeError(error), ...durationFields(Date.now() - started, SLOW_TURN_MS),
+        uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
+        ...(requestId ? { requestId } : {}),
+        failStage: "persist",
+        failReason: error instanceof JournalError && error.failReason ? error.failReason : "persist",
+        ...outputOutcomeFlags(output),
+        ...turnFailFlags(error),
+        error: sanitizeError(error),
+        ...durationFields(Date.now() - started, SLOW_TURN_MS),
       });
       if (!(error instanceof JournalError) && !(error instanceof PlanLimitError)) {
         logEvent("error", "journal_storage_fail", { uid: input.userId, threadId: input.threadId, error: sanitizeError(error) });

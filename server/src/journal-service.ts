@@ -25,9 +25,35 @@ export type Thread = { userId: number; threadId: string };
 export type Operation = Thread & { operationId: string };
 export type Versions = { expectedRevision: number; draftRevision: number };
 
+export type JournalFailReason =
+  | "empty_reply"
+  | "timeout"
+  | "stream"
+  | "provider"
+  | "persist"
+  | "draft_invalid";
+
+export type JournalFailFlags = {
+  failReason?: JournalFailReason;
+  hadReply?: boolean;
+  hadDraft?: boolean;
+  hadSave?: boolean;
+};
+
 export class JournalError extends Error {
+  readonly failReason?: JournalFailReason;
+  readonly hadReply?: boolean;
+  readonly hadDraft?: boolean;
+  readonly hadSave?: boolean;
+
   /** 只把显式定义的业务错误返回客户端。 */
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(readonly status: number, message: string, flags?: JournalFailFlags) {
+    super(message);
+    if (flags?.failReason) this.failReason = flags.failReason;
+    if (typeof flags?.hadReply === "boolean") this.hadReply = flags.hadReply;
+    if (typeof flags?.hadDraft === "boolean") this.hadDraft = flags.hadDraft;
+    if (typeof flags?.hadSave === "boolean") this.hadSave = flags.hadSave;
+  }
 }
 
 /** 校验公历日期，拒绝 JavaScript 自动进位后的日期。 */

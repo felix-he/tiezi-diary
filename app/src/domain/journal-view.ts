@@ -7,11 +7,24 @@ export function journalLocalId(threadId: string): string {
   return `d-${threadId}`;
 }
 
+const LIST_TITLE_MAX = 24;
+
+/** 与分享卡一致：无 H1 且无 title 时用正文第一句截短作列表标题。 */
+function inferJournalListTitle(markdownBody: string): string {
+  const plain = markdownBody.split(/\r?\n/).map((line) => line
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/, "")
+    .replace(/[*_`]/g, "").trim()).find(Boolean) ?? "";
+  if (!plain) return "";
+  const first = /[。.!！?？…]/.test(plain) ? (plain.split(/[。.!！?？…]+/)[0]?.trim() ?? plain) : plain;
+  return Array.from(first).slice(0, LIST_TITLE_MAX).join("");
+}
+
 /** 提取 Markdown 开头的一级标题，其余正文保留原有格式。 */
 export function journalText(document: Pick<JournalDocument, "markdown" | "title">) {
   const heading = /^\s*#[ \t]+([^\r\n]+)(?:\r?\n|$)/.exec(document.markdown);
-  const title = heading?.[1].trim() || document.title?.trim() || "训练日记";
   const body = heading ? document.markdown.slice(heading[0].length) : document.markdown;
+  const title = heading?.[1].trim() || document.title?.trim() || inferJournalListTitle(body) || "训练日记";
   const excerpt = body.split(/\r?\n/).map((line) => line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/, "")

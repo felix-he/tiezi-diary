@@ -91,7 +91,8 @@ function cacheNeedsRefresh(cached: CachedVisit | undefined): boolean {
 async function postWxJson<T>(
   url: string,
   body: Record<string, string>,
-  deps?: AnalyticsDeps
+  deps: AnalyticsDeps | undefined,
+  cube: "dailyvisittrend" | "userportrait" | "dailyretain",
 ): Promise<T | null> {
   const fetchImpl = deps?.fetchImpl || fetch;
   const getToken = deps?.getToken || getAccessToken;
@@ -99,7 +100,7 @@ async function postWxJson<T>(
   try {
     token = await getToken();
   } catch (error) {
-    logEvent("error", "wx_api_fail", { api: "analytics_token", error: sanitizeError(error) });
+    logEvent("error", "wx_api_fail", { api: "analytics_token", cube, error: sanitizeError(error) });
     return null;
   }
   const full =
@@ -113,13 +114,16 @@ async function postWxJson<T>(
     const data = (await resp.json()) as T & { errcode?: number };
     if (!resp.ok || (data.errcode && data.errcode !== 0)) {
       logEvent("error", "wx_api_fail", {
-        api: "analytics", status: resp.status, ...(data.errcode ? { errCode: data.errcode } : {}),
+        api: "analytics",
+        cube,
+        status: resp.status,
+        ...(data.errcode ? { errCode: data.errcode } : {}),
       });
       return null;
     }
     return data;
   } catch (error) {
-    logEvent("error", "wx_api_fail", { api: "analytics", error: sanitizeError(error) });
+    logEvent("error", "wx_api_fail", { api: "analytics", cube, error: sanitizeError(error) });
     return null;
   }
 }
@@ -142,7 +146,8 @@ async function fetchOneDay(
   }>(
     "https://api.weixin.qq.com/datacube/getweanalysisappiddailyvisittrend",
     { begin_date: compact, end_date: compact },
-    deps
+    deps,
+    "dailyvisittrend",
   );
   if (!data?.list?.length) return null;
   const row = data.list[0];
@@ -328,7 +333,8 @@ async function loadPortrait(
   }>(
     "https://api.weixin.qq.com/datacube/getweanalysisappiduserportrait",
     { begin_date: compactB, end_date: compactE },
-    deps
+    deps,
+    "userportrait",
   );
   const uv = data?.visit_uv;
   if (!uv) return null;
@@ -368,7 +374,8 @@ export async function loadRetain(
   }>(
     "https://api.weixin.qq.com/datacube/getweanalysisappiddailyretaininfo",
     { begin_date: compact, end_date: compact },
-    deps
+    deps,
+    "dailyretain",
   );
   const list = data?.visit_uv_new;
   if (!Array.isArray(list)) {

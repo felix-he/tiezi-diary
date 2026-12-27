@@ -95,9 +95,8 @@ watch([() => props.messages.length, () => props.reply, pendingTurn], follow, { i
   border: 2rpx solid $color-line;
   border-radius: 20rpx 20rpx 6rpx 20rpx;
   background: $color-card;
-  text-align: right;
 }
-.user-text { @include ds-font-serif; color: $color-ink; font-size: $font-size-14-5; line-height: $line-height-note; white-space: pre-wrap; }
+.user-text { @include ds-font-serif; display: block; width: 100%; box-sizing: border-box; text-align: left; color: $color-ink; font-size: $font-size-14-5; line-height: $line-height-note; white-space: pre-wrap; }
 .who {
   @include ds-font-sans;
   display: block;

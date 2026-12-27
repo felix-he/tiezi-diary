@@ -50,6 +50,15 @@ describe("正式日记的日期和正文", () => {
     expect(journalVolumeKg("总训练容量：200 公斤\n总训练容量：300 公斤")).toBeUndefined();
   });
 
+  it("无 H1 且无 title 的旧稿用正文第一句作展示标题", () => {
+    const legacy = { ...record, title: undefined as unknown as string, markdown: "今天练了划船机和坐姿高位下拉。\n\n组数记得还行。" };
+    const home = buildHomeViewModel({ baseline: false, entries: [legacy], now });
+    const timeline = buildTimelineViewModel({ baseline: false, entries: [legacy], baselineGroups: [], now });
+    expect(journalText(legacy).title).toBe("今天练了划船机和坐姿高位下拉");
+    expect(home.latestEntrySummary?.title).toBe("今天练了划船机和坐姿高位下拉");
+    expect(timeline.groups[0].entries[0].title).toBe("今天练了划船机和坐姿高位下拉");
+  });
+
   it("隐去的来源不出现在最近一篇、训练册摘录或容量统计", () => {
     const excluded = { ...record, excluded: true } as const;
     const home = buildHomeViewModel({ baseline: false, entries: [excluded], now });
