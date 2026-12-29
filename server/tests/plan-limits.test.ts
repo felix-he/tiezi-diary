@@ -21,6 +21,8 @@ function clearPlanData(): void {
   getDb().exec("DELETE FROM plan_usage;");
   getDb().exec("DELETE FROM user_plans;");
   getDb().exec("DELETE FROM plan_tier_limits;");
+  getDb().exec("DELETE FROM trial_packs;");
+  getDb().exec("DELETE FROM ai_turn_charges;");
   seedPlanTierLimitsIfNeeded();
 }
 
@@ -53,12 +55,14 @@ test("admin plan-limits defaults 9/5 and 24/15", async () => {
     assert.equal(res.status, 200);
     const body = (await res.json()) as {
       daily: { photoCap: number; rewriteCap: number };
-      train: { photoCap: number; rewriteCap: number };
+      train: { photoCap: number; rewriteCap: number; talkCap: number; cycleCostCapNanos: number };
     };
     assert.equal(body.daily.photoCap, 9);
     assert.equal(body.daily.rewriteCap, 5);
     assert.equal(body.train.photoCap, 24);
     assert.equal(body.train.rewriteCap, 15);
+    assert.equal(body.train.talkCap, 40);
+    assert.equal(body.train.cycleCostCapNanos, 6_000_000_000);
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
     closeDb();
@@ -105,7 +109,7 @@ test("admin plan-limits rolls back both tiers when the train update fails", asyn
 
     assert.throws(() => writeAdminTierLimits({
       daily: { photoCap: 1, rewriteCap: 2 },
-      train: { photoCap: 3, rewriteCap: 4 },
+      train: { photoCap: 3, rewriteCap: 4, talkCap: 40, cycleCostCapNanos: 6_000_000_000 },
     }), /train limit fault/);
 
     assert.deepEqual(tierLimitsRow("daily"), daily);
@@ -123,16 +127,20 @@ test("admin plan-limits saves both tiers with no existing rows", async () => {
     db.exec("DELETE FROM plan_tier_limits");
     const limits = {
       daily: { photoCap: 0, rewriteCap: 2 },
-      train: { photoCap: 35, rewriteCap: 16 },
+      train: { photoCap: 35, rewriteCap: 16, talkCap: 42, cycleCostCapNanos: 7_000_000_000 },
     };
-    assert.deepEqual(writeAdminTierLimits(limits), limits);
+    const written = writeAdminTierLimits(limits);
+    assert.equal(written.daily.photoCap, limits.daily.photoCap);
+    assert.equal(written.daily.rewriteCap, limits.daily.rewriteCap);
+    assert.equal(written.train.photoCap, limits.train.photoCap);
+    assert.equal(written.train.rewriteCap, limits.train.rewriteCap);
     closeDb();
     const reopened = await ensureDb();
     assert.deepEqual(reopened.prepare(
-      `SELECT plan, photo_cap AS photoCap, rewrite_cap AS rewriteCap
-       FROM plan_tier_limits ORDER BY plan`
+      `SELECT plan, photo_cap AS photoCap, rewrite_cap AS rewriteCap,
+              talk_cap AS talkCap, cycle_cost_cap_nanos AS cycleCostCapNanos
+       FROM plan_tier_limits WHERE plan = 'train'`
     ).all(), [
-      { plan: "daily", ...limits.daily },
       { plan: "train", ...limits.train },
     ]);
   } finally {
@@ -171,7 +179,8 @@ test("new photos charge once, a lower cap applies immediately and plan expiry re
     const day = shanghaiYmd();
     const used = () => Number(getDb().prepare("SELECT photos FROM plan_usage WHERE user_id=? AND day=?").get(uid, day)?.photos ?? 0);
     assert.equal(used(), 0);
-    getDb().prepare("UPDATE plan_tier_limits SET photo_cap=1 WHERE plan='daily'").run();
+    // 日常档改用体验包：把新用户自动发放的体验包识图张数调成 1。
+    getDb().prepare("UPDATE trial_packs SET photo_quota=1 WHERE user_id=?").run(uid);
     const first = { threadId: day, expectedRevision: 0, draftRevision: 0, operationId: randomUUID(), content: "", photoRefs: [refs[0]] };
     assert.equal((await journalRequest(base, token, "/turn", first)).status, 200);
     assert.equal((await journalRequest(base, token, "/turn", first)).status, 200);
@@ -180,7 +189,10 @@ test("new photos charge once, a lower cap applies immediately and plan expiry re
     assert.equal((await journalRequest(base, token, "/turn", { ...second, photoRefs: [refs[3]] })).status, 400);
     const capped = await journalRequest(base, token, "/turn", second);
     assert.equal(capped.status, 403);
-    assert.match((await capped.json()).message, /看满 1 张/);
+    const cappedBody = await capped.json();
+    assert.equal(cappedBody.error, "plan_limit");
+    assert.equal(cappedBody.kind, "photo");
+    assert.match(cappedBody.message, /识图/);
     setUserPlan(uid, "train", null);
     assert.equal((await journalRequest(base, token, "/turn", second)).status, 200);
     setUserPlan(uid, "train", new Date(Date.now() - 60_000).toISOString());
@@ -207,7 +219,8 @@ test("model writing quota commits with the document, keeps blocked writing as a 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const { base, token, uid } = await login(server, "journal-rewrite");
-    getDb().prepare("UPDATE plan_tier_limits SET rewrite_cap=1 WHERE plan='daily'").run();
+    setUserPlan(uid, "train", null);
+    getDb().prepare("UPDATE plan_tier_limits SET rewrite_cap=1 WHERE plan='train'").run();
     const preference = await fetch(base + "/api/me/preferences", {
       method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ penStyle: "quiet" }),

@@ -1,6 +1,7 @@
 /**
  * 用户档位解析、当日用量与照片/重写门禁。
  * 「今天」为上海日历日，与 plan_usage.day 一致。
+ * 日常档仍受每日照片/重写上限约束，AI 对话另受体验包约束。
  */
 import { shanghaiYmd } from "./admin-time";
 import { getDb, nowIso } from "./db";
@@ -11,24 +12,10 @@ import {
   type PlanKind,
   type PlanLimits,
 } from "./plans";
+import { PlanLimitError } from "./billing/types";
 import { limitsForEffectiveKind, seedPlanTierLimitsIfNeeded } from "./plan-tier-config";
 
-type PlanLimitPayload = {
-  error: "plan_limit";
-  kind: "photo" | "rewrite";
-  message: string;
-};
-
-export class PlanLimitError extends Error {
-  readonly status = 403;
-  readonly payload: PlanLimitPayload;
-
-  /** 同时提供客户端可展示的提示与可判断的额度类型。 */
-  constructor(kind: "photo" | "rewrite", message: string) {
-    super(message);
-    this.payload = { error: "plan_limit", kind, message };
-  }
-}
+export { PlanLimitError };
 
 type UserPlanRow = {
   plan: string | null;
@@ -60,6 +47,7 @@ type PlanUsageSnapshot = {
 
 /** 无有效配置或勤练已到期时使用日常档。 */
 function resolveStoredPlan(row: UserPlanRow | undefined, now = new Date()): PlanKind {
+  if (row?.plan === "self") return "own";
   if (!row || !isPlanKind(row.plan)) return "daily";
   if (row.plan === "train" && row.expires_at) {
     const exp = new Date(row.expires_at);
@@ -84,7 +72,7 @@ export function adminUserPlanFields(userId: number, now = new Date()) {
   return planFieldsFromRow(row, now);
 }
 
-/** 从最新后台配置读取当前档位的两个限额。 */
+/** 从最新后台配置读取当前档位的限额。 */
 function effectivePlanForUser(userId: number, now: Date): PlanLimits {
   seedPlanTierLimitsIfNeeded();
   return limitsForEffectiveKind(adminUserPlanFields(userId, now).plan);
@@ -101,6 +89,17 @@ function getOrCreateUsage(userId: number, day = shanghaiYmd()): UsageRow {
     "INSERT INTO plan_usage (user_id, day, photos, body_writes) VALUES (?, ?, 0, 0)"
   ).run(userId, day);
   return { photos: 0, body_writes: 0 };
+}
+
+/** 只读当日用量，预检阶段不产生写操作。 */
+export function readPlanUsage(userId: number, day = shanghaiYmd()): UsageRow {
+  const row = getDb()
+    .prepare("SELECT photos, body_writes FROM plan_usage WHERE user_id = ? AND day = ?")
+    .get(userId, day) as UsageRow | undefined;
+  return {
+    photos: Number(row?.photos) || 0,
+    body_writes: Number(row?.body_writes) || 0,
+  };
 }
 
 /** 将已用次数和最新档位换算成客户端可读的余额。 */
@@ -197,25 +196,34 @@ function assertPhotoBatch(limits: PlanLimits, used: number, incoming: number): v
   }
 }
 
-/** 在保存用户原话的同一个事务里计入新图。 */
-export function assertAndConsumePhotos(userId: number, count: number, now = new Date()): void {
+/** 预检通过后的照片额度扣减；不负责再次判断上限。 */
+export function consumePlanPhotos(userId: number, count: number, now = new Date()): void {
   const n = Math.max(0, Math.floor(count));
   if (n <= 0) return;
-  const limits = effectivePlanForUser(userId, now);
   const day = shanghaiYmd(now);
-  const usage = getOrCreateUsage(userId, day);
-  assertPhotoBatch(limits, usage.photos, n);
+  getOrCreateUsage(userId, day);
   getDb()
     .prepare("UPDATE plan_usage SET photos = photos + ? WHERE user_id = ? AND day = ?")
     .run(n, userId, day);
 }
 
+/** 在保存用户原话的同一个事务里计入新图；日常与勤练都校验当日照片上限。 */
+export function assertAndConsumePhotos(userId: number, count: number, now = new Date()): void {
+  const n = Math.max(0, Math.floor(count));
+  if (n <= 0) return;
+  const limits = effectivePlanForUser(userId, now);
+  const usage = readPlanUsage(userId, shanghaiYmd(now));
+  assertPhotoBatch(limits, usage.photos, n);
+  consumePlanPhotos(userId, n, now);
+}
+
 /** 新版仅在模型正文实际入册时计次，调用方与版本写入放在同一事务。 */
 export function recordJournalModelWrite(userId: number, now = new Date()): void {
-  const limits = effectivePlanForUser(userId, now);
+  const plan = adminUserPlanFields(userId, now).plan;
+  const limits = limitsForEffectiveKind(plan);
   const day = shanghaiYmd(now);
   const usage = getOrCreateUsage(userId, day);
-  if (limits.rewriteCap !== null && usage.body_writes > limits.rewriteCap) {
+  if (plan !== "own" && limits.rewriteCap !== null && usage.body_writes > limits.rewriteCap) {
     throw new PlanLimitError("rewrite", rewriteLimitMessage());
   }
   getDb().prepare("UPDATE plan_usage SET body_writes = body_writes + 1 WHERE user_id=? AND day=?").run(userId, day);

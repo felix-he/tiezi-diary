@@ -20,7 +20,12 @@ export type JournalModelContext = {
   writingStyle: PenStyle;
 };
 
-export type JournalTokenUsage = { inputTokens?: number; outputTokens?: number; totalTokens?: number };
+export type JournalTokenUsage = {
+  inputTokens?: number;
+  cachedInputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+};
 export type JournalModelResult = { reply: string; draft?: JournalSnapshot; save?: boolean; usage?: JournalTokenUsage };
 export type JournalModel = (context: JournalModelContext, delta?: (text: string) => void) => Promise<JournalModelResult>;
 
@@ -64,13 +69,23 @@ function modelHistory(context: JournalModelContext, photoIds: Set<string>): Mode
 }
 
 /** 只取数值 token 用量；SDK 尚未给出或读取失败时省略该字段。 */
-async function readNumericUsage(result: { usage: PromiseLike<{ inputTokens?: number; outputTokens?: number; totalTokens?: number }> }): Promise<JournalTokenUsage | undefined> {
+type ReportedTokenUsage = {
+  inputTokens?: number;
+  inputTokenDetails?: { cacheReadTokens?: number };
+  outputTokens?: number;
+  totalTokens?: number;
+};
+
+async function readNumericUsage(result: { usage: PromiseLike<ReportedTokenUsage> }): Promise<JournalTokenUsage | undefined> {
   try {
     const reported = await result.usage;
-    const usage = {
-      inputTokens: reported.inputTokens, outputTokens: reported.outputTokens, totalTokens: reported.totalTokens,
+    const cached = reported.inputTokenDetails?.cacheReadTokens;
+    const usage: JournalTokenUsage = {
+      inputTokens: reported.inputTokens,
+      ...(typeof cached === "number" ? { cachedInputTokens: cached } : {}),
+      outputTokens: reported.outputTokens, totalTokens: reported.totalTokens,
     };
-    return [usage.inputTokens, usage.outputTokens, usage.totalTokens].some((value) => typeof value === "number") ? usage : undefined;
+    return [usage.inputTokens, usage.cachedInputTokens, usage.outputTokens, usage.totalTokens].some((value) => typeof value === "number") ? usage : undefined;
   } catch {
     return undefined;
   }

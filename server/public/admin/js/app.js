@@ -1,19 +1,27 @@
+/** 管理后台入口：登录、哈希路由、请求取消与页面装配。 */
 import { destroyChart } from "./charts.js";
 import { esc } from "./format.js";
-import { renderEntries, renderEntryDetail, renderFeedback, renderUsers } from "./lists.js";
-import { renderPlans } from "./plans.js";
-import { renderAi, renderOverview, renderWx } from "./reports.js";
+import { renderEntries, renderEntryDetail, renderFeedback } from "./journals.js";
+import { renderAi, renderAiCost, renderBackup, renderPlanLimits } from "./ops.js";
+import { renderOverview, renderWx } from "./overview.js";
+import { renderTrialPacks } from "./trial-packs.js";
+import { bindConfirmModal, closePageOverlays } from "./ui.js";
+import { renderUsers } from "./users.js";
 
 const TOKEN_KEY = "tiezi_admin_token";
+
 const PAGES = {
-  overview: ["概览", "微信访问人数第二天更新；日记按日期汇总", renderOverview],
-  feedback: ["反馈", "标成已处理后会留下，刷新还在", renderFeedback],
-  users: ["用户", "微信标识已打码；活跃指近 30 天写过日记", renderUsers],
-  plans: ["档位", "改日常和勤练的每天能看几张、保存后还能重写几次。", renderPlans],
-  entries: ["日记", "查看已保存的日记和照片", renderEntries],
-  ai: ["AI 调用", "超时算进失败；内容没发出去的不算", renderAi],
-  wx: ["小程序", "微信访问数据第二天更新；暂时拿不到时这里是空的", renderWx],
-  entryDetail: ["日记详情", "只能看，不能改", renderEntryDetail],
+  overview: ["总览", "用户、体验包、成本和待处理事项", renderOverview, "overview"],
+  wx: ["微信统计", "访问人数第二天更新；暂时拿不到时这里是空的", renderWx, "overview"],
+  users: ["用户管理", "查找用户、换档、发放体验包", renderUsers, "users"],
+  trialPacks: ["体验包运营", "默认规则、活动模板和已发放记录", renderTrialPacks, "trial-packs"],
+  entries: ["日记与反馈", "查看已保存的日记和照片", renderEntries, "journals"],
+  feedback: ["日记与反馈", "处理用户反馈", renderFeedback, "journals"],
+  entryDetail: ["日记详情", "只能看，不能改", renderEntryDetail, "journals"],
+  cost: ["AI成本与备份", "按天或按用户看模型费用", renderAiCost, "ops"],
+  ai: ["AI成本与备份", "超时算进失败；内容没发出去的不算", renderAi, "ops"],
+  backup: ["AI成本与备份", "查看备份文件，必要时立刻备份", renderBackup, "ops"],
+  limits: ["AI成本与备份", "日常与勤练的每日上限", renderPlanLimits, "ops"],
 };
 
 const loginView = document.getElementById("login-view");
@@ -30,6 +38,7 @@ let active;
 function beginNavigation() {
   active?.abort();
   destroyChart();
+  closePageOverlays();
   active = new AbortController();
   return active.signal;
 }
@@ -70,15 +79,54 @@ async function request(signal, token, path, options = {}) {
   return body;
 }
 
+function parseHash() {
+  const raw = String(location.hash || "").replace(/^#\/?/, "");
+  const cut = raw.indexOf("?");
+  const path = (cut >= 0 ? raw.slice(0, cut) : raw).replace(/\/$/, "");
+  const params = new URLSearchParams(cut >= 0 ? raw.slice(cut + 1) : "");
+  return { path, params };
+}
+
+/** 旧哈希与新菜单互相映射，保证原书签仍能打开对应页。 */
+function resolvePage(path) {
+  const id = Number(/^entries\/(\d+)$/.exec(path)?.[1]);
+  if (id) return { key: "entryDetail", id };
+  if (path === "wx" || path === "overview/wx") return { key: "wx" };
+  if (path === "users") return { key: "users" };
+  if (path === "trial-packs" || path === "plans") return { key: "trialPacks" };
+  if (path === "feedback" || path === "journals/feedback") return { key: "feedback" };
+  if (path === "entries" || path === "journals" || path === "journals/entries") return { key: "entries" };
+  if (path === "ai" || path === "ops/ai") return { key: "ai" };
+  if (path === "ops/backup") return { key: "backup" };
+  if (path === "ops/limits" || path === "plan-limits") return { key: "limits" };
+  if (path === "ops" || path === "ops/cost") return { key: "cost" };
+  return { key: "overview" };
+}
+
+function applyHashFilters(key, params) {
+  const q = params.get("q");
+  const status = params.get("status");
+  const entitlement = params.get("entitlement");
+  if (key === "users") {
+    if (q != null) sessionStorage.setItem("tiezi_users_q", q);
+    if (entitlement) sessionStorage.setItem("tiezi_users_ent", entitlement);
+  }
+  if (key === "trialPacks") {
+    if (q != null) sessionStorage.setItem("tiezi_pack_q", q);
+    if (status) sessionStorage.setItem("tiezi_pack_status", status);
+    if (params.get("templateId")) sessionStorage.setItem("tiezi_pack_tpl", params.get("templateId"));
+  }
+  if (key === "feedback" && status) sessionStorage.setItem("tiezi_fb", status);
+}
+
 function route() {
   const token = sessionStorage.getItem(TOKEN_KEY);
   if (!token) return showLogin();
   const signal = beginNavigation();
-  const path = location.hash.replace(/^#\/?/, "").split("?")[0].replace(/\/$/, "");
-  const id = Number(/^entries\/(\d+)$/.exec(path)?.[1]);
-  const page = path.split("/")[0];
-  const navPage = page !== "entryDetail" && Object.hasOwn(PAGES, page) ? page : "overview";
-  const [title, sub, render] = PAGES[id ? "entryDetail" : navPage];
+  const { path, params } = parseHash();
+  const resolved = resolvePage(path);
+  applyHashFilters(resolved.key, params);
+  const [title, sub, render, navPage] = PAGES[resolved.key] || PAGES.overview;
   document.querySelectorAll("#nav a").forEach((a) => {
     a.classList.toggle("active", a.dataset.page === navPage);
   });
@@ -94,8 +142,10 @@ function route() {
   const onError = (error) => {
     if (!signal.aborted) content.innerHTML = `<div class="panel empty">加载失败：${esc(error.message || error)}</div>`;
   };
-  render({ content, id, api, reload, onError }).catch(onError);
+  render({ content, id: resolved.id, api, reload, onError }).catch(onError);
 }
+
+bindConfirmModal();
 
 document.getElementById("login-btn").addEventListener("click", async () => {
   const value = tokenInput.value.trim();

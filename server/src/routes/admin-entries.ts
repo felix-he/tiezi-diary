@@ -20,7 +20,7 @@ function displayEntry(row: JournalRow) {
   const snapshot = validateJournalSnapshot(JSON.parse(row.snapshot_json));
   const title = /^#[ \t]+([^\r\n]+)/.exec(snapshot.markdown)?.[1] || snapshot.title || "";
   return {
-    id: row.id, date: row.thread_id, revision: row.revision, nick: row.nickname || "铁子",
+    id: row.id, userId: row.user_id, date: row.thread_id, revision: row.revision, nick: row.nickname || "铁子",
     openidMasked: maskOpenid(row.openid), title, bodyPreview: snapshot.markdown.slice(0, 80),
     wordCount: Array.from(snapshot.markdown).length, photoCount: snapshot.photoRefs.length,
     createdAt: row.created_at, updatedAt: row.updated_at,
@@ -44,8 +44,12 @@ adminEntriesRouter.get("/", (req, res) => {
   }
   const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
   if (query) {
-    filters.push("u.nickname LIKE ? ESCAPE '\\'");
-    params.push(`%${query.replace(/[%_\\]/g, "\\$&")}%`);
+    // 搜索框写的是「昵称或编号」，所以昵称和用户编号都能搜；「#2」按编号 2 处理。
+    const like = `%${query.replace(/[%_\\]/g, "\\$&")}%`;
+    const idText = query.replace(/^#/, "");
+    const idLike = `%${idText.replace(/[%_\\]/g, "\\$&")}%`;
+    filters.push("(COALESCE(NULLIF(u.nickname, ''), '铁子') LIKE ? ESCAPE '\\' OR CAST(u.id AS TEXT) LIKE ? ESCAPE '\\')");
+    params.push(like, idLike);
   }
   const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
   const rows = getDb().prepare(`

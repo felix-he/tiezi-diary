@@ -14,3 +14,16 @@ export function countOf(sql: string, ...params: (string | number)[]): number {
   const row = getDb().prepare(sql).get(...params) as { n?: number } | undefined;
   return Number(row?.n) || 0;
 }
+
+/** 正整数 id；非法返回 null。 */
+export function positiveId(raw: unknown): number | null {
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  return id;
+}
+
+/** 查询串模糊匹配，转义 LIKE 通配符。 */
+export function likeContains(raw: string): string {
+  return `%${raw.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_")}%`;
+}

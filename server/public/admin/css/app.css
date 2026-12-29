@@ -106,6 +106,7 @@ body {
   opacity: 0.78;
 }
 .nav a.active, .nav a:hover { background: rgba(255, 255, 255, 0.1); opacity: 1; }
+.nav-wx-link { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .rail-foot {
   margin-top: auto;
   padding-top: 12px;
@@ -191,19 +192,34 @@ body {
   margin-bottom: 12px;
 }
 .plan-limits-grid .field input { width: 100%; }
-.plan-cell { min-width: 220px; }
-.plan-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plan-cell { min-width: 220px; white-space: normal; }
+.plan-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.plan-row-main, .plan-row-actions { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
 .plan-row .field.sm { min-width: 88px; }
+.plan-row .btn { white-space: nowrap; flex-shrink: 0; }
+.user-cell { min-width: 9.5rem; }
+.user-nick { font-weight: 600; }
+.user-id { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
+.overview-wx-note { margin: 0; }
+.overview-wx-note a { color: var(--primary); }
 .user-plan-error { margin: 4px 0 0; font-size: 12px; }
 .chart-wrap { height: 280px; }
 
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl-fb { table-layout: fixed; width: 100%; }
-.tbl-users, .tbl-entries { width: auto; table-layout: auto; }
+.tbl-users, .tbl-entries { width: 100%; table-layout: auto; }
 .tbl-users th, .tbl-users td,
-.tbl-entries th, .tbl-entries td { padding-right: 28px; }
-th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
-th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.tbl-entries th, .tbl-entries td { padding-right: 10px; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: break-word; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.tbl-users th, .tbl-users td,
+.tbl-entries th, .tbl-entries td,
+#trial-pack-table th, #trial-pack-table td,
+#trial-tpl-table th, #trial-tpl-table td { white-space: nowrap; }
+.tbl-users td.plan-cell, .tbl-users td:nth-child(5), #trial-pack-table td:nth-child(5), #trial-pack-table td.user-col { white-space: normal; }
+#trial-pack-table td.user-col { min-width: 9.5rem; }
+.tbl-users td.plan-cell { width: 15.5rem; }
+.fb-body { white-space: pre-wrap; }
 .nowrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl-fb .c-time { width: 9.5em; }
@@ -222,7 +238,14 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
 }
 .pager .muted { margin: 0 auto 0 0; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; font-size: 12px; }
+.mono {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
 .pill {
   display: inline-flex;
   padding: 2px 8px;
@@ -232,8 +255,25 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
 }
 .pill.ok { background: rgba(61, 122, 90, 0.14); color: var(--ok); }
 .pill.warn { background: rgba(181, 106, 43, 0.14); color: var(--warn); }
-.row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.fb-body { white-space: pre-wrap; line-height: 1.45; }
+.pill.muted { background: rgba(138, 133, 125, 0.16); color: var(--muted); }
+.pill.bad { background: rgba(180, 35, 24, 0.12); color: #b42318; }
+/* 操作列保持 table-cell，随整行拉伸；按钮排列放在单元格内部，不再把 td 改成 flex。 */
+td.row-actions {
+  display: table-cell;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+td.row-actions > .btn,
+td.row-actions > a.btn {
+  display: inline-flex;
+  vertical-align: middle;
+}
+td.row-actions > .btn + .btn,
+td.row-actions > a.btn + .btn,
+td.row-actions > .btn + a.btn {
+  margin-left: 8px;
+}
+.fb-body { line-height: 1.45; }
 .empty { color: var(--muted); padding: 24px; text-align: center; }
 .skeleton { height: 88px; border-radius: var(--radius); background: linear-gradient(90deg, #eee, #f7f7f5, #eee); background-size: 200% 100%; animation: shine 1.2s infinite; }
 @keyframes shine { to { background-position: -200% 0; } }
@@ -290,7 +330,13 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
   max-width: 160px;
 }
 tr.row-link { cursor: pointer; }
-tr.row-link:hover td { background: rgba(42, 59, 92, 0.04); }
+/* 后台所有数据列表统一悬停背景；不包括表头、空状态和卡片。光标沿用原有规则。 */
+table.tbl > tbody > tr:not(.empty):not(:has(> td.empty, > td.error)):hover > td,
+.alert-panel > .alert-row:hover,
+.wx-portrait-list > li:hover,
+.detail-list > li:hover {
+  background: rgba(42, 59, 92, 0.12);
+}
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -302,3 +348,155 @@ tr.row-link:hover td { background: rgba(42, 59, 92, 0.04); }
 .detail-block h4 { margin: 0 0 8px; font-size: 14px; }
 .detail-list { margin: 0; padding-left: 18px; }
 .detail-list li { margin-bottom: 8px; }
+.trial-summary { margin: 4px 0 0; font-size: 12px; }
+.trial-panel { margin-top: 16px; }
+.trial-panel-head { justify-content: space-between; align-items: center; }
+.trial-panel-head .panel-title { margin: 0; }
+.trial-table-wrap { margin-top: 12px; overflow: auto; }
+.trial-config-panel input[type="checkbox"] { width: auto; margin-right: 6px; }
+
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.content, .main, .shell { min-width: 0; }
+.subtabs .chip { text-decoration: none; }
+.alert-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.alert-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.toast-root {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 32px));
+}
+.toast {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.toast.bad { background: #b42318; }
+.modal-root, .drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(35, 32, 28, 0.35);
+  display: grid;
+}
+.modal-root { place-items: center; padding: 16px; }
+.drawer-root { justify-items: end; }
+.modal-card, .drawer-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  max-width: 100%;
+}
+.modal-card { width: min(420px, 100%); border-radius: 16px; }
+.modal-wide { width: min(640px, 100%); }
+.drawer-card {
+  width: min(560px, 100%);
+  height: 100%;
+  overflow: auto;
+  border-radius: 0;
+}
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.backup-dir {
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.btn.btn-action {
+  display: inline-flex;
+  align-items: center;
+  background: #fff;
+  color: var(--primary);
+  border: 1px solid rgba(42, 59, 92, 0.42);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn.btn-action:hover { background: rgba(42, 59, 92, 0.07); border-color: var(--primary); }
+.btn.btn-action:focus-visible { outline: 2px solid rgba(217, 130, 75, 0.85); outline-offset: 2px; }
+.tbl-fb { table-layout: auto; width: auto; max-width: 100%; }
+.tbl-fb th, .tbl-fb td { white-space: nowrap; }
+.tbl-fb td.fb-body { white-space: pre-wrap; min-width: 10em; max-width: 34em; }
+.tbl-entries { width: auto; max-width: 100%; }
+.tbl-entries td.entry-preview { white-space: normal; min-width: 18em; max-width: 46em; }
+.field.inline input.date-text { max-width: none; width: 15.5em; }
+.inline-error { margin: 0; }
+.empty-state { padding: 40px 24px; }
+.empty-state .empty-title { margin: 0 0 8px; font-size: 16px; font-weight: 650; color: var(--primary); }
+.empty-state p { margin: 0; line-height: 1.6; }
+.md-body { line-height: 1.7; overflow-wrap: anywhere; }
+.md-body h3, .md-body h4, .md-body h5, .md-body h6 { margin: 14px 0 6px; color: var(--primary); }
+.md-body h3:first-child, .md-body h4:first-child { margin-top: 0; }
+.md-body p { margin: 0 0 8px; }
+.md-body ul, .md-body ol { margin: 0 0 8px; padding-left: 1.4em; }
+.md-body blockquote { margin: 0 0 8px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.md-body code { font-family: ui-monospace, monospace; font-size: 13px; background: var(--bg-muted); padding: 1px 4px; border-radius: 4px; }
+#trial-pack-q, #user-q, #grant-user-q, #trial-pack-status-filter, #trial-pack-template-filter {
+  min-width: 0;
+  max-width: 220px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font: inherit;
+  background: var(--surface);
+}
+textarea.note-input { min-height: 88px; resize: vertical; }
+
+/* r3：趋势标题、调整档位标签、档位限额分组 */
+.chart-head { margin-bottom: 8px; }
+.chart-head .panel-title { margin: 0; }
+.plan-adjust-label { font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.tbl-users td.plan-cell { width: 19rem; }
+.plan-limit-groups { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 12px; }
+.plan-limit-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 14px; margin: 0; min-width: 0; }
+.plan-limit-group legend { padding: 0 6px; font-weight: 600; font-size: 14px; }
+.plan-limit-group .plan-limits-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 0; }
+.plan-limit-group .field span { white-space: nowrap; }
+.plan-row-exp { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
+.user-plan-exp { min-width: 190px; }
+.plan-row-exp[hidden] { display: none; }
+
+/* 体验包记录抽屉单独加宽，来源、用量、到期和撤销/删除在桌面宽度保持一行。反馈详情仍用原来的抽屉宽度。 */
+.drawer-card.drawer-pack-history {
+  width: min(980px, 100%);
+}
+.drawer-pack-history table th,
+.drawer-pack-history table td {
+  white-space: nowrap;
+}
+
+/* 中等桌面宽度：收紧已发放列表的横向留白，使用量保持单行，并避免横向滚动。 */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  #trial-pack-table th,
+  #trial-pack-table td {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  #trial-pack-table td:nth-child(5) {
+    white-space: nowrap;
+  }
+  .panel:has(> .table-wrap > #trial-pack-table) {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}

@@ -40,6 +40,12 @@ export default function request(app: Express) {
       state.path = path;
       return api;
     },
+    /** 无请求体的 DELETE；有 JSON 体时再链式 send。 */
+    delete(path: string) {
+      state.method = "DELETE";
+      state.path = path;
+      return api;
+    },
     auth(token: string) {
       state.token = token;
       return api;

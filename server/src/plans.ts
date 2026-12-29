@@ -7,12 +7,16 @@ export type PlanLimits = {
   photoCap: number | null;
   /** 铁子重写上限（不含首次保存）。 */
   rewriteCap: number | null;
+  /** 每日模型对话上限（勤练使用）。 */
+  talkCap: number | null;
+  /** 30 天滚动窗口 API 费用硬上限（单位：纳元，勤练使用）。 */
+  cycleCostCapNanos: number | null;
 };
 
 /** 启动种子；运行中限额以 plan_tier_limits 表为准。 */
 export const DEFAULT_TIER_LIMITS = {
-  daily: { photoCap: 9, rewriteCap: 5 },
-  train: { photoCap: 24, rewriteCap: 15 },
+  daily: { photoCap: 9, rewriteCap: 5, talkCap: 40, cycleCostCapNanos: 6_000_000_000 },
+  train: { photoCap: 24, rewriteCap: 15, talkCap: 40, cycleCostCapNanos: 6_000_000_000 },
 } as const;
 
 export function isPlanKind(value: unknown): value is PlanKind {

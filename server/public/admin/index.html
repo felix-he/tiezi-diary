@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <title>铁子日记 · 管理后台</title>
-    <link rel="stylesheet" href="/admin/css/app.css?v=14" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%232a3b5c'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/admin/css/app.css?v=24" />
   </head>
   <body>
     <div id="app">
@@ -34,13 +35,12 @@
           </div>
           <div class="rail-body">
             <nav id="nav" class="nav">
-              <a href="#/overview" data-page="overview">概览</a>
-              <a href="#/feedback" data-page="feedback">反馈</a>
-              <a href="#/users" data-page="users">用户</a>
-              <a href="#/plans" data-page="plans">档位</a>
-              <a href="#/entries" data-page="entries">日记</a>
-              <a href="#/ai" data-page="ai">AI</a>
-              <a href="#/wx" data-page="wx">小程序</a>
+              <a href="#/overview" data-page="overview">总览</a>
+              <a href="#/users" data-page="users">用户管理</a>
+              <a href="#/trial-packs" data-page="trial-packs">体验包运营</a>
+              <a href="#/journals" data-page="journals">日记与反馈</a>
+              <a href="#/ops" data-page="ops">AI成本与备份</a>
+              <a href="#/wx" data-page="wx" id="nav-wx" class="nav-wx-link">微信统计</a>
             </nav>
             <div class="rail-foot">
               <button id="logout-btn" class="logout" type="button">
@@ -55,14 +55,25 @@
         </aside>
         <main class="main">
           <header class="top">
-            <h2 id="page-title">概览</h2>
-            <p id="page-sub" class="muted">按日期汇总</p>
+            <h2 id="page-title">总览</h2>
+            <p id="page-sub" class="muted">用户、体验包、成本和待处理事项</p>
           </header>
           <div id="content" class="content"></div>
         </main>
       </div>
     </div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <div id="confirm-modal" class="modal-root" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h3 id="confirm-title">请确认</h3>
+        <p id="confirm-message"></p>
+        <div class="modal-actions">
+          <button id="confirm-cancel" class="btn ghost" type="button">取消</button>
+          <button id="confirm-ok" class="btn accent" type="button">确定</button>
+        </div>
+      </div>
+    </div>
     <script src="/admin/vendor/chart.umd.min.js"></script>
-    <script type="module" src="/admin/js/app.js?v=15"></script>
+    <script type="module" src="/admin/js/app.js?v=23"></script>
   </body>
 </html>

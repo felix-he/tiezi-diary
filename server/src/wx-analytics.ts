@@ -46,7 +46,21 @@ export type WxAdminSnapshot = {
   portrait: WxPortrait | null;
   retain: WxRetain | null;
   degraded: boolean;
+  configured: boolean;
+  emptyReason: string | null;
 };
+
+/** 已配置微信凭据，或当前为 mock 登录。 */
+export function wxAnalyticsConfigured(): boolean {
+  if (config.mockWx) return true;
+  return Boolean(config.wxAppId && config.wxSecret);
+}
+
+/** 未配置时给后台的中文空态原因。 */
+export function wxAnalyticsEmptyReason(): string | null {
+  if (wxAnalyticsConfigured()) return null;
+  return "未配置微信小程序凭据，无法拉取官方统计。";
+}
 
 export type AnalyticsDeps = {
   fetchImpl?: typeof fetch;
@@ -402,29 +416,46 @@ export async function loadWxAdminSnapshot(
   const range: 7 | 30 = rangeRaw === "30" ? 30 : 7;
   const today = shanghaiYmd();
   const yesterday = addDaysYmd(today, -1);
-  const dayBefore = addDaysYmd(today, -2);
-  const portraitBegin = addDaysYmd(yesterday, -(range - 1));
-  const skip = shouldSkipRemote(deps);
-  let degraded = skip;
+  const configured = wxAnalyticsConfigured();
+  const emptyReason = configured ? null : wxAnalyticsEmptyReason();
+  try {
+    const dayBefore = addDaysYmd(today, -2);
+    const portraitBegin = addDaysYmd(yesterday, -(range - 1));
+    const skip = shouldSkipRemote(deps);
+    let degraded = skip;
 
-  const dates = ymdRangeInclusive(today, range);
-  const trend: VisitDayRow[] = [];
-  for (const date of dates) {
-    const row = await ensureVisitDay(date, deps, skip);
-    trend.push(row);
-    if (date <= yesterday && row.visitUv == null) degraded = true;
+    const dates = ymdRangeInclusive(today, range);
+    const trend: VisitDayRow[] = [];
+    for (const date of dates) {
+      const row = await ensureVisitDay(date, deps, skip);
+      trend.push(row);
+      if (date <= yesterday && row.visitUv == null) degraded = true;
+    }
+
+    const yRow = trend.find((p) => p.date === yesterday) || emptyDay(yesterday);
+    const portrait = await loadPortrait(portraitBegin, yesterday, deps, skip);
+    const retain = await loadRetain(dayBefore, deps, skip);
+
+    return {
+      range,
+      yesterday: yRow,
+      trend,
+      portrait,
+      retain,
+      degraded,
+      configured,
+      emptyReason,
+    };
+  } catch {
+    return {
+      range,
+      yesterday: emptyDay(yesterday),
+      trend: [],
+      portrait: null,
+      retain: null,
+      degraded: true,
+      configured,
+      emptyReason,
+    };
   }
-
-  const yRow = trend.find((p) => p.date === yesterday) || emptyDay(yesterday);
-  const portrait = await loadPortrait(portraitBegin, yesterday, deps, skip);
-  const retain = await loadRetain(dayBefore, deps, skip);
-
-  return {
-    range,
-    yesterday: yRow,
-    trend,
-    portrait,
-    retain,
-    degraded,
-  };
 }

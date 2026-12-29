@@ -3,6 +3,8 @@ import fs from "fs";
 import path from "path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { initializeJournalSchema } from "./journal-db";
+import { initializeBillingSchema } from "./billing/schema";
+import { seedTrialPackConfigIfNeeded } from "./billing/trial-packs";
 import { config } from "./config";
 
 export type UserRow = {
@@ -153,8 +155,22 @@ function openDb(): DbFacade {
       updated_at TEXT NOT NULL
     );
   `);
+  const tierColumns = new Set(
+    (db.prepare("PRAGMA table_info(plan_tier_limits)").all() as { name: string }[]).map((column) =>
+      String(column.name)
+    )
+  );
+  if (!tierColumns.has("talk_cap")) {
+    db.exec("ALTER TABLE plan_tier_limits ADD COLUMN talk_cap INTEGER NOT NULL DEFAULT 40;");
+  }
+  if (!tierColumns.has("cycle_cost_cap_nanos")) {
+    db.exec(
+      "ALTER TABLE plan_tier_limits ADD COLUMN cycle_cost_cap_nanos INTEGER NOT NULL DEFAULT 6000000000;"
+    );
+  }
   const opened = new DbFacade(db);
   try {
+    initializeBillingSchema(opened);
     initializeJournalSchema(opened);
   } catch (error) {
     db.close();
@@ -162,6 +178,7 @@ function openDb(): DbFacade {
   }
   rawDb = db;
   facade = opened;
+  seedTrialPackConfigIfNeeded();
   return opened;
 }
 
@@ -174,6 +191,12 @@ export async function ensureDb(): Promise<DbFacade> {
 export function getDb(): DbFacade {
   if (!facade) throw new Error("db not ready; await ensureDb() first");
   return facade;
+}
+
+/** 在线热备需要原始连接；仅供备份模块与测试使用。 */
+export function getRawDb(): DatabaseSync {
+  if (!rawDb) throw new Error("db not ready; await ensureDb() first");
+  return rawDb;
 }
 
 /** 统一保存 UTC 时间戳。 */

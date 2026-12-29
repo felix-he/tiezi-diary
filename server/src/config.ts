@@ -22,6 +22,8 @@ function isolateDbForTests(): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tiezi-test-"));
   process.env.DB_PATH = path.join(dir, "tiezi.db");
   process.env.LOG_DIR = path.join(dir, "logs");
+  process.env.DB_BACKUP_ENABLED = "false";
+  process.env.DB_BACKUP_DIR = path.join(dir, "backups");
   delete process.env.MOCK_WX_OPENID;
   process.env.WX_APPID = "";
   process.env.WX_SECRET = "";
@@ -42,6 +44,14 @@ function positiveNum(v: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+/** 正整数配置项：缺失、非整数或 <=0 时回退默认值。 */
+function positiveInt(v: string | undefined, fallback: number): number {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+const resolvedDbPath = process.env.DB_PATH || path.resolve(process.cwd(), "data", "tiezi.db");
+
 export const config = {
   /** 空字符串 = 监听所有网卡（与原先 app.listen(port) 一致）。生产建议 127.0.0.1。 */
   host: (process.env.HOST || "").trim(),
@@ -60,7 +70,27 @@ export const config = {
   get deepseekModel() {
     return (process.env.DEEPSEEK_MODEL || "deepseek-flash").trim();
   },
-  dbPath: process.env.DB_PATH || path.resolve(process.cwd(), "data", "tiezi.db"),
+  dbPath: resolvedDbPath,
+  /** 在线 SQLite 备份开关：生产默认开启，node:test 单测默认关闭（可由环境变量显式覆盖）。 */
+  get dbBackupEnabled() {
+    const raw = (process.env.DB_BACKUP_ENABLED || "").trim().toLowerCase();
+    if (raw === "") return !inNodeTest;
+    return ["1", "true", "yes", "on"].includes(raw);
+  },
+  /** 备份目录；未配置时默认数据库同级 backups 目录。 */
+  get dbBackupDir() {
+    const raw = (process.env.DB_BACKUP_DIR || "").trim();
+    if (!raw) return path.join(path.dirname(path.resolve(resolvedDbPath)), "backups");
+    return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
+  },
+  /** 北京时间 HH:MM（支持分钟偏移），默认 03:30。 */
+  get dbBackupTime() {
+    return (process.env.DB_BACKUP_TIME || "03:30").trim() || "03:30";
+  },
+  /** 备份保留天数，默认 14；清理时至少保留最新 1 份。 */
+  get dbBackupRetentionDays() {
+    return positiveInt(process.env.DB_BACKUP_RETENTION_DAYS ?? process.env.DB_BACKUP_RETAIN_DAYS, 14);
+  },
   /** 应用 JSON 日志目录；相对路径相对进程 cwd。生产默认即 server/logs。 */
   get logDir() {
     const raw = (process.env.LOG_DIR || "logs").trim() || "logs";

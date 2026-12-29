@@ -147,6 +147,21 @@ function readDocument(row: Record<string, unknown>): JournalDocument {
   return canReuseJournalDocument(document) ? document : { ...document, excluded: true };
 }
 
+/** 校验照片归属并返回本轮需要锁定的新照片张数，不修改媒体归属。 */
+export function previewJournalPhotos({ userId, threadId }: Thread, refs: string[]): number {
+  const db = getDb();
+  const find = db.prepare("SELECT thread_id FROM journal_media WHERE ref=? AND user_id=?");
+  let count = 0;
+  for (const ref of refs) {
+    const row = isJournalPhotoRef(ref) && find.get(ref, userId);
+    if (!row || (row.thread_id !== null && row.thread_id !== threadId)) {
+      throw new JournalError(400, "照片不属于当前会话");
+    }
+    if (row.thread_id === null) count++;
+  }
+  return count;
+}
+
 /** 将新上传照片锁定到首次使用它的会话，阻止跨账号和跨线程复用。 */
 export function claimJournalPhotos({ userId, threadId }: Thread, refs: string[]): number {
   const db = getDb();

@@ -6,6 +6,10 @@ dist/
 uploads/
 logs/
 data/
+backups/
+*.db.tmp
+*.db.tmp-wal
+*.db.tmp-shm
 .DS_Store
 Thumbs.db
 tmp-admin-shots/

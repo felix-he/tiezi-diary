@@ -15,6 +15,7 @@ import { planUsageRouter } from "./routes/plan-usage";
 import { createJournalRouter } from "./routes/journal";
 import type { JournalModel } from "./journal-model";
 import { closeShareBrowser } from "./share-screenshot";
+import { startBackupScheduler, stopBackupScheduler } from "./backup";
 import {
   flushLogs, initLogger, isJsonParseError, logEvent, requestLogMiddleware, sanitizeError,
 } from "./logger";
@@ -72,6 +73,7 @@ export async function createApp(journalModel?: JournalModel): Promise<Express> {
 if (require.main === module) {
   createApp().then((app) => {
     const onListen = () => {
+      startBackupScheduler();
       const shown = config.host && config.host !== "0.0.0.0" ? config.host : "127.0.0.1";
       console.log(`[tiezi-server] http://${shown}:${config.port}  node=${process.version}`);
       console.log(`[tiezi-server] db=${path.resolve(config.dbPath)} (sqlite WAL)`);
@@ -91,6 +93,7 @@ if (require.main === module) {
   const shutdown = (event: string, code = 0): void => {
     if (shuttingDown) return;
     shuttingDown = true;
+    stopBackupScheduler();
     logEvent(code === 0 ? "info" : "error", event, {});
     flushLogs();
     void closeShareBrowser()

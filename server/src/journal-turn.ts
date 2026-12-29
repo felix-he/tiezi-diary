@@ -1,22 +1,29 @@
-/** 一轮先保存用户原话，再调用模型，最后事务提交铁子回复及可选日记。 */
+/** 一轮先计费预检，再保存用户原话并调用模型，最后事务提交铁子回复及可选日记。 */
 import { getDb } from "./db";
 import { config } from "./config";
 import { durationFields, logEvent, sanitizeError, SLOW_TURN_MS } from "./logger";
-import { assertAndConsumePhotos, PlanLimitError } from "./plan-service";
+import { assertAndConsumePhotos } from "./plan-service";
+import { billingGateway, PlanLimitError, type UsageReservation } from "./billing";
 import { deepSeekJournalModel, type JournalModel, type JournalModelResult, type JournalTokenUsage } from "./journal-model";
 import type { JournalSnapshot } from "./markdown-diary";
 import { journalMemoryContext } from "./journal-memory";
 import { journalHistory, journalModelMessages } from "./journal-context";
 import { normalizePenStyle } from "./pen-style";
 import {
-  canReuseJournalDocument, claimJournalPhotos, findJournalUserMessage, insertJournalMessage, JournalError, type JournalFailReason, journalSnapshot, journalState,
+  canReuseJournalDocument, claimJournalPhotos, findJournalUserMessage, insertJournalMessage, JournalError, previewJournalPhotos, type JournalFailReason, journalSnapshot, journalState,
   journalTurnInput, publishJournalSnapshot, putJournalDraft, readJournalOperation, writeJournalOperation,
   type JournalChatMessage, type JournalDocument, type JournalDraft, type Operation, type Versions,
 } from "./journal-service";
 
 type TurnInput = ReturnType<typeof journalTurnInput>;
 type TurnResult = { messages: JournalChatMessage[]; draft: JournalDraft | null; document?: JournalDocument };
-type Start = { replay: TurnResult } | { state: ReturnType<typeof journalState>; message: JournalChatMessage; hash: string };
+type TurnStart = {
+  state: ReturnType<typeof journalState>;
+  message: JournalChatMessage;
+  hash: string;
+  reservation: UsageReservation;
+};
+type Start = { replay: TurnResult } | TurnStart;
 const runningThreads = new Set<string>();
 const DRAFT_UPDATED_FALLBACK = "日记草稿已更新。";
 const NO_NEW_DRAFT_REPLY = "这轮没有整理出新的日记内容。";
@@ -42,19 +49,32 @@ function resolveTurnReply(output: JournalModelResult, draftWritten: boolean, doc
   return trimmed;
 }
 
-/** 消息与重试指纹同时入库，重复操作沿用已保存原话及计次。 */
-function startJournalTurn(input: TurnInput): Start {
+/** 已完成操作直接重放回执，不占用额度也不再次计费。 */
+function replayCompletedTurn(input: TurnInput): TurnResult | undefined {
   return getDb().transaction(() => {
     const op = readJournalOperation(input, { kind: "turn", ...input });
-    if (op.row?.result_json) return { replay: JSON.parse(op.row.result_json) };
+    if (op.row?.result_json) return JSON.parse(op.row.result_json) as TurnResult;
+    return undefined;
+  });
+}
+
+/** 预检通过后扣照片额度并保存用户原话；失败重试不重复扣照片。 */
+function startJournalTurn(input: TurnInput, reservation: UsageReservation): Exclude<Start, { replay: TurnResult }> {
+  return getDb().transaction(() => {
+    const op = readJournalOperation(input, { kind: "turn", ...input });
+    if (op.row?.result_json) {
+      throw new JournalError(409, "操作 ID 已用于另一项请求");
+    }
     const state = journalState(input, input);
     const prior = findJournalUserMessage(input);
-    if (prior) return { state, message: prior, hash: op.hash };
+    if (prior) {
+      return { state, message: prior, hash: op.hash, reservation };
+    }
     const photoCount = claimJournalPhotos(input, input.photoRefs);
     assertAndConsumePhotos(input.userId, photoCount);
     const message = insertJournalMessage(input, "user", input.content, input.photoRefs);
     writeJournalOperation(input, op.hash);
-    return { state, message, hash: op.hash };
+    return { state, message, hash: op.hash, reservation };
   });
 }
 
@@ -146,13 +166,53 @@ function turnFailFlags(error: unknown): { hadReply?: boolean; hadDraft?: boolean
   };
 }
 
-/** 失败对象上若已有数值用量则带入失败日志，不转发其它字段。 */
+/** 失败对象上若已有数值用量则带入失败日志与结算，不转发其它字段。 */
 function usageFromError(error: unknown): JournalTokenUsage | undefined {
   if (!error || typeof error !== "object" || !("usage" in error)) return undefined;
   const raw = (error as { usage?: JournalTokenUsage }).usage;
   if (!raw || typeof raw !== "object") return undefined;
-  const usage = { inputTokens: raw.inputTokens, outputTokens: raw.outputTokens, totalTokens: raw.totalTokens };
-  return [usage.inputTokens, usage.outputTokens, usage.totalTokens].some((value) => typeof value === "number") ? usage : undefined;
+  const nestedCached = (raw as JournalTokenUsage & { inputTokenDetails?: { cacheReadTokens?: number } })
+    .inputTokenDetails?.cacheReadTokens;
+  const usage: JournalTokenUsage = {
+    inputTokens: raw.inputTokens,
+    outputTokens: raw.outputTokens,
+    totalTokens: raw.totalTokens,
+  };
+  if (typeof raw.cachedInputTokens === "number") usage.cachedInputTokens = raw.cachedInputTokens;
+  else if (typeof nestedCached === "number") usage.cachedInputTokens = nestedCached;
+  return [usage.inputTokens, usage.cachedInputTokens, usage.outputTokens, usage.totalTokens].some(
+    (value) => typeof value === "number"
+  )
+    ? usage
+    : undefined;
+}
+
+/** 结算账本失败只记日志，不让已完成的回合变成客户端错误；残留 pending 由下次预约按 abandoned 结算。 */
+function settleChargeSafely(
+  reservationId: number,
+  usage: JournalTokenUsage | undefined,
+  outcome: string,
+  imageCount: number
+): boolean {
+  try {
+    return billingGateway.settleUsage({
+      reservationId,
+      actualUsage: usage ? { ...usage, imageCount } : { imageCount },
+      status: outcome,
+    });
+  } catch (error) {
+    logEvent("error", "journal_charge_settle_fail", { error: sanitizeError(error) });
+    return false;
+  }
+}
+
+/** 模型调用前失败时回滚预约并释放用户锁。 */
+function releaseChargeSafely(reservationId: number): void {
+  try {
+    billingGateway.releaseUsage({ reservationId });
+  } catch (error) {
+    logEvent("error", "journal_charge_release_fail", { error: sanitizeError(error) });
+  }
 }
 
 /** 事务提交后再记草稿和日记写入，避免回滚后留下成功事件。 */
@@ -183,9 +243,34 @@ export async function runJournalTurn(
   runningThreads.add(key);
   const started = Date.now();
   let streamed = false;
+  let charge: UsageReservation | undefined;
+  let settled = false;
+  let modelInvoked = false;
+  let failureUsage: JournalTokenUsage | undefined;
   try {
-    const start = startJournalTurn(input);
-    if ("replay" in start) return start.replay;
+    const replay = replayCompletedTurn(input);
+    if (replay) return replay;
+    const prior = findJournalUserMessage(input);
+    const isRetry = Boolean(prior);
+    const quotaImageCount = isRetry ? 0 : previewJournalPhotos(input, input.photoRefs);
+    charge = billingGateway.authorizeUsage({
+      userId: input.userId,
+      action: input.photoRefs.length ? "photo" : "talk",
+      imageCount: input.photoRefs.length,
+      estimatedTextChars: input.content.length,
+      turnId: input.operationId,
+      threadId: input.threadId,
+      quotaImageCount,
+      isRetry,
+    });
+    let start: Exclude<Start, { replay: TurnResult }>;
+    try {
+      start = startJournalTurn(input, charge);
+    } catch (error) {
+      releaseChargeSafely(charge.reservationId);
+      settled = true;
+      throw error;
+    }
     logEvent("info", "journal_turn_start", {
       uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
       ...(requestId ? { requestId } : {}),
@@ -197,6 +282,7 @@ export async function runJournalTurn(
     const memory = journalMemoryContext(input.userId, input.threadId);
     let output: JournalModelResult;
     try {
+      modelInvoked = true;
       output = await model({ userId: input.userId, messages, draft: start.state.draft, document: workingDocument,
         memory, history: journalHistory(input), writingStyle }, (text) => {
         streamed = true;
@@ -204,6 +290,7 @@ export async function runJournalTurn(
       });
     } catch (error) {
       const usage = usageFromError(error);
+      failureUsage = usage;
       logEvent("error", "journal_turn_fail", {
         uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
         ...(requestId ? { requestId } : {}),
@@ -220,6 +307,7 @@ export async function runJournalTurn(
     try {
       const result = finishJournalTurn(input, start, output);
       logTurnPersist(input, start, result);
+      settled = settleChargeSafely(charge.reservationId, output.usage, "ok", input.photoRefs.length);
       logEvent("info", "journal_turn_complete", {
         uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
         ...(requestId ? { requestId } : {}),
@@ -228,6 +316,7 @@ export async function runJournalTurn(
       });
       return result;
     } catch (error) {
+      failureUsage = failureUsage ?? usageFromError(error) ?? output.usage;
       logEvent("error", "journal_turn_fail", {
         uid: input.userId, threadId: input.threadId, model: config.deepseekModel,
         ...(requestId ? { requestId } : {}),
@@ -243,6 +332,24 @@ export async function runJournalTurn(
       }
       throw error;
     }
+  } catch (error) {
+    if (charge && !settled) {
+      if (!modelInvoked) {
+        releaseChargeSafely(charge.reservationId);
+      } else {
+        const outcome =
+          error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+            ? "timeout"
+            : "fail";
+        settleChargeSafely(
+          charge.reservationId,
+          failureUsage ?? usageFromError(error),
+          outcome,
+          input.photoRefs.length
+        );
+      }
+    }
+    throw error;
   } finally {
     runningThreads.delete(key);
   }

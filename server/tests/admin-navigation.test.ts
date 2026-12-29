@@ -58,7 +58,7 @@ test("后台只允许当前登录和当前页面更新内容及会话", async (t
   navigate("#/ai");
   await respond(1, { talk: { total: 25 } });
   await respond(0, { cards: {}, trend: {} });
-  assert.equal(element("page-title").textContent, "AI 调用");
+  assert.equal(element("page-title").textContent, "AI成本与备份");
   assert.match(content.innerHTML, /聊着写次数/);
 
   const next = content.nextPage = new ElementStub();

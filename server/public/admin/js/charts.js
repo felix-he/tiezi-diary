@@ -8,56 +8,76 @@ export function destroyChart() {
   chart = undefined;
 }
 
+/** 条数都是整数，纵轴只用整数刻度。 */
+const COUNT_TICKS = { stepSize: 1, precision: 0 };
+
+function isCount(v) {
+  return v != null && v !== "" && Number.isFinite(Number(v));
+}
+
+/** 这段时间里有没有任何一天拿到了微信日活。全是空值表示没有日活数据。 */
+export function hasDauData(trend) {
+  return (trend?.dau || []).some((p) => isCount(p?.dau));
+}
+
 export function renderTrend(canvas, trend) {
   const ChartLib = window.Chart;
   if (!canvas || !ChartLib) return;
-  const entriesSeries = trend.entries || [];
-  const dauMap = new Map((trend.dau || []).map((p) => [p.date, p.dau]));
+  const series = trend || {};
+  const entriesSeries = series.entries || [];
+  const dauMap = new Map((series.dau || []).map((p) => [p.date, p.dau]));
   const labels = entriesSeries.map((p) => String(p.date).slice(5));
   const dau = entriesSeries.map((p) => {
     const v = dauMap.has(p.date) ? dauMap.get(p.date) : null;
-    return v == null ? null : v;
+    return isCount(v) ? Number(v) : null;
   });
   const entries = entriesSeries.map((p) => (p.count == null ? 0 : Number(p.count) || 0));
+  // 没有微信日活时不画日活线，也不留空的「日活」纵轴，训练页改用左侧纵轴。
+  const showDau = hasDauData(series);
+
+  const datasets = [];
+  if (showDau) {
+    datasets.push({
+      label: "日活",
+      data: dau,
+      borderColor: "#d9824b",
+      backgroundColor: "rgba(217, 130, 75, 0.12)",
+      tension: 0.35,
+      spanGaps: true,
+      yAxisID: "y",
+    });
+  }
+  datasets.push({
+    label: "训练页",
+    data: entries,
+    borderColor: "#2a3b5c",
+    backgroundColor: "rgba(42, 59, 92, 0.08)",
+    tension: 0.35,
+    yAxisID: showDau ? "y1" : "y",
+  });
+
+  const scales = {
+    y: { beginAtZero: true, ticks: { ...COUNT_TICKS }, title: { display: true, text: showDau ? "日活" : "训练页" } },
+  };
+  if (showDau) {
+    scales.y1 = {
+      beginAtZero: true,
+      position: "right",
+      grid: { drawOnChartArea: false },
+      ticks: { ...COUNT_TICKS },
+      title: { display: true, text: "训练页" },
+    };
+  }
 
   chart = new ChartLib(canvas, {
     type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "日活",
-          data: dau,
-          borderColor: "#d9824b",
-          backgroundColor: "rgba(217, 130, 75, 0.12)",
-          tension: 0.35,
-          spanGaps: true,
-          yAxisID: "y",
-        },
-        {
-          label: "训练页",
-          data: entries,
-          borderColor: "#2a3b5c",
-          backgroundColor: "rgba(42, 59, 92, 0.08)",
-          tension: 0.35,
-          yAxisID: "y1",
-        },
-      ],
-    },
+    data: { labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
       plugins: { legend: { position: "top" } },
-      scales: {
-        y: { beginAtZero: true, title: { display: true, text: "日活" } },
-        y1: {
-          beginAtZero: true,
-          position: "right",
-          grid: { drawOnChartArea: false },
-          title: { display: true, text: "训练页" },
-        },
-      },
+      scales,
     },
   });
 }
@@ -86,7 +106,7 @@ export function renderWxTrend(canvas, trend) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { position: "top" } },
-      scales: { y: { beginAtZero: true } },
+      scales: { y: { beginAtZero: true, ticks: { ...COUNT_TICKS } } },
     },
   });
 }

@@ -9,6 +9,7 @@ import { config } from "./config";
 import { getDb, nowIso, type UserRow } from "./db";
 import { logEvent, sanitizeError } from "./logger";
 import { normalizePenStyle, type PenStyle } from "./pen-style";
+import { ensureAutoGrantTrialPack } from "./billing/trial-packs";
 
 export type AuthPayload = { openid: string; uid: number };
 
@@ -116,6 +117,11 @@ export async function loginWithCode(code: string, installId?: string): Promise<{
       .run(openid, ts, ts);
     user = database.prepare("SELECT * FROM users WHERE id = ?").get(Number(info.lastInsertRowid)) as UserRow;
     isNew = true;
+  }
+  try {
+    ensureAutoGrantTrialPack(user.id);
+  } catch (error) {
+    logEvent("error", "trial_pack_grant_fail", { uid: user.id, error: sanitizeError(error) });
   }
   user = ensureOnboardedFromContent(user);
   const token = signToken({ openid, uid: user.id });
