@@ -17,7 +17,12 @@ export async function chooseTalkPhotos(count: number, active: () => boolean): Pr
     try {
       const compressed = await compressForVision(path);
       photos.push({ localPath: await persistLocal(compressed) });
-    } catch {
+    } catch (err) {
+      const detail =
+        err instanceof Error
+          ? err.message
+          : String((err as { errMsg?: string })?.errMsg || err);
+      console.error("[chooseTalkPhotos] compressForVision failed:", detail, err);
       if (active()) uni.showToast({ title: "照片处理失败，请重新选择", icon: "none" });
     }
   }

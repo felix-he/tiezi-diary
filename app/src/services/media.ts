@@ -21,8 +21,10 @@ export function persistLocal(tempFilePath: string): Promise<string> {
   });
 }
 
-/** 送模/上传最长边。不信 compressImage.compressedWidth（开发者工具常忽略）。 */
+/** 送模/上传最长边上限。 */
 const MAX_VISION_EDGE = 1280;
+/** 大图 API 缩边质量（uni.compressImage 为 0–100）。 */
+const EDGE_SHRINK_QUALITY = 80;
 
 function getImageSize(src: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -50,6 +52,7 @@ type Offscreen2d = {
     onerror: (() => void) | null;
     src: string;
   };
+  toDataURL?: (type: string, quality: number) => string;
 };
 
 function createOffscreen2d(width: number, height: number): Offscreen2d | null {
@@ -72,7 +75,90 @@ function createOffscreen2d(width: number, height: number): Offscreen2d | null {
   }
 }
 
-/** canvas 按像素真正缩边。compressImage 的 compressedWidth 在开发者工具里经常不生效。 */
+function visionUserDataPath(): string {
+  const wxAny = (globalThis as unknown as { wx?: { env?: { USER_DATA_PATH?: string } } }).wx;
+  const uniAny = uni as unknown as { env?: { USER_DATA_PATH?: string } };
+  return wxAny?.env?.USER_DATA_PATH || uniAny?.env?.USER_DATA_PATH || "";
+}
+
+function uniqueVisionJpegPath(): string {
+  const root = visionUserDataPath();
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `${root}/vision_${stamp}.jpg`;
+}
+
+/** writeFile 的 base64 不得带 Data URI 前缀。 */
+function base64PayloadFromDataUrl(dataUrl: string): string {
+  const m = /^data:image\/[a-z+]+;base64,(.+)$/i.exec(dataUrl);
+  if (!m?.[1]) throw new Error("toDataURL invalid base64");
+  return m[1];
+}
+
+function writeBase64ToUserFile(base64Data: string): Promise<string> {
+  const filePath = uniqueVisionJpegPath();
+  if (!visionUserDataPath()) {
+    return Promise.reject(new Error("USER_DATA_PATH unavailable"));
+  }
+  return new Promise((resolve, reject) => {
+    uni.getFileSystemManager().writeFile({
+      filePath,
+      data: base64Data,
+      encoding: "base64",
+      success: () => resolve(filePath),
+      fail: (err) => reject(new Error(String((err as { errMsg?: string })?.errMsg || "writeFile fail"))),
+    });
+  });
+}
+
+/** 真机离屏 canvas 不能依赖 canvasToTempFilePath（需页面 canvas 实例）。 */
+function exportOffscreenJpeg(
+  canvas: Offscreen2d,
+  destW: number,
+  destH: number,
+  jpegQuality: number,
+): Promise<string> {
+  if (typeof canvas.toDataURL === "function") {
+    let payload: string;
+    try {
+      payload = base64PayloadFromDataUrl(canvas.toDataURL("image/jpeg", jpegQuality));
+    } catch (e) {
+      return Promise.reject(e instanceof Error ? e : new Error("toDataURL fail"));
+    }
+    return writeBase64ToUserFile(payload);
+  }
+  return exportOffscreenViaCanvasToTempFilePath(canvas, destW, destH, jpegQuality);
+}
+
+/** 开发者工具等无 toDataURL 时回退。 */
+function exportOffscreenViaCanvasToTempFilePath(
+  canvas: Offscreen2d,
+  destW: number,
+  destH: number,
+  jpegQuality: number,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    uni.canvasToTempFilePath({
+      canvas,
+      x: 0,
+      y: 0,
+      width: destW,
+      height: destH,
+      destWidth: destW,
+      destHeight: destH,
+      fileType: "jpg",
+      quality: jpegQuality,
+      success: (res: { tempFilePath?: string }) => {
+        if (res.tempFilePath) resolve(res.tempFilePath);
+        else reject(new Error("canvasToTempFilePath empty"));
+      },
+      fail: (err: { errMsg?: string }) => {
+        reject(new Error(String(err?.errMsg || "canvasToTempFilePath fail")));
+      },
+    } as UniApp.CanvasToTempFilePathOptions);
+  });
+}
+
+/** compressImage 复查仍超限或 API 失败时的像素级缩边（离屏 canvas）。 */
 function resizeByCanvas(src: string, destW: number, destH: number, jpegQuality: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const canvas = createOffscreen2d(destW, destH);
@@ -95,32 +181,21 @@ function resizeByCanvas(src: string, destW: number, destH: number, jpegQuality: 
         reject(e instanceof Error ? e : new Error("drawImage fail"));
         return;
       }
-      uni.canvasToTempFilePath({
-        canvas,
-        x: 0,
-        y: 0,
-        width: destW,
-        height: destH,
-        destWidth: destW,
-        destHeight: destH,
-        fileType: "jpg",
-        quality: jpegQuality,
-        success: (res: { tempFilePath?: string }) => {
+      exportOffscreenJpeg(canvas, destW, destH, jpegQuality)
+        .then((path) => {
           clearTimeout(timer);
-          if (res.tempFilePath) resolve(res.tempFilePath);
-          else reject(new Error("canvasToTempFilePath empty"));
-        },
-        fail: (err: { errMsg?: string }) => {
+          resolve(path);
+        })
+        .catch((e) => {
           clearTimeout(timer);
-          reject(new Error(String(err?.errMsg || "canvasToTempFilePath fail")));
-        },
-      } as UniApp.CanvasToTempFilePathOptions);
+          reject(e);
+        });
     };
     img.src = src;
   });
 }
 
-/** 仅压 JPEG 质量，不传 compressedWidth（该参数不可靠）。 */
+/** 仅压 JPEG 体积，不传 compressedWidth/Height。 */
 function compressQuality(src: string, quality: number): Promise<string> {
   return new Promise((resolve, reject) => {
     uni.compressImage({
@@ -138,6 +213,53 @@ function compressQuality(src: string, quality: number): Promise<string> {
   });
 }
 
+/** 用 compressImage 的 compressedWidth/Height 缩到目标像素；quality 为微信 0–100。 */
+function compressImageToDimensions(
+  src: string,
+  destW: number,
+  destH: number,
+  quality: number,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    uni.compressImage({
+      src,
+      quality,
+      compressedWidth: destW,
+      compressedHeight: destH,
+      success: (res) => {
+        const out = res.tempFilePath || "";
+        if (!out) reject(new Error("compressImage empty path"));
+        else resolve(out);
+      },
+      fail: (err) => {
+        reject(new Error(String((err as { errMsg?: string })?.errMsg || "compressImage fail")));
+      },
+    });
+  });
+}
+
+/**
+ * 最长边已超限时缩到 ≤1280。真机优先 compressImage(compressedWidth/Height)；
+ * 开发者工具可能忽略尺寸参数，必须 getImageInfo 复查，仍超限或 API 失败再走 canvas。
+ */
+async function shrinkOversizedToVisionEdge(filePath: string, width: number, height: number): Promise<string> {
+  const { w, h } = scaleToMaxEdge(width, height, MAX_VISION_EDGE);
+  try {
+    const apiOut = await compressImageToDimensions(filePath, w, h, EDGE_SHRINK_QUALITY);
+    const apiSize = await getImageSize(apiOut);
+    if (Math.max(apiSize.width, apiSize.height) <= MAX_VISION_EDGE) return apiOut;
+    console.error(
+      "[shrinkOversizedToVisionEdge] 复查仍超最长边，改走 canvas:",
+      `${apiSize.width}x${apiSize.height}`,
+    );
+  } catch (err) {
+    const detail =
+      err instanceof Error ? err.message : String((err as { errMsg?: string })?.errMsg || err);
+    console.error("[shrinkOversizedToVisionEdge] API 缩边失败，改走 canvas:", detail, err);
+  }
+  return resizeByCanvas(filePath, w, h, 0.55);
+}
+
 function fileSizeOf(filePath: string): Promise<number> {
   return new Promise((resolve) => {
     uni.getFileSystemManager().getFileInfo({
@@ -149,7 +271,7 @@ function fileSizeOf(filePath: string): Promise<number> {
 }
 
 /**
- * 上传/送模前必须最长边 ≤1280。用 canvas 缩边，再用 compressImage 压体积。
+ * 上传/送模前必须最长边 ≤1280。大图 API 缩边并复查尺寸，必要时 canvas；小图仅压体积。
  * 失败抛错，禁止把 4K 原图当成功。
  */
 export async function compressForVision(filePath: string): Promise<string> {
@@ -162,8 +284,7 @@ export async function compressForVision(filePath: string): Promise<string> {
   let out = filePath;
   const edge = Math.max(info.width, info.height);
   if (edge > MAX_VISION_EDGE) {
-    const { w, h } = scaleToMaxEdge(info.width, info.height, MAX_VISION_EDGE);
-    out = await resizeByCanvas(filePath, w, h, 0.55);
+    out = await shrinkOversizedToVisionEdge(filePath, info.width, info.height);
   }
 
   const after = await getImageSize(out);

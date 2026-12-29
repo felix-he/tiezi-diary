@@ -8,7 +8,7 @@ export function versionNameFromManifestJsonc(text: string): string {
  * 与 `src/manifest.json` 的 versionName 对齐。
  * uni 编译器不保证 vite `define` 打进 mp-weixin；改版本号时改 manifest，本常量由单测对照。
  */
-export const MANIFEST_VERSION_NAME = "2.0.5";
+export const MANIFEST_VERSION_NAME = "2.0.6";
 
 /** 展示为 vX.Y.Z。 */
 export function getAppVersion(): string {
