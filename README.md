@@ -1,52 +1,54 @@
-# 铁子日记
+English | [中文](README.zh.md)
+
+# Tiezi Diary (铁子日记)
 
 Self-hosted AI workout diary and WeChat Mini Program for chat, photo understanding, Markdown training notes, and long-term memory.
 
-铁子日记是可自托管的 AI 训练日记产品，客户端覆盖微信小程序与 H5。用户用文字和照片与铁子聊天，在明确要求时把经历整理成 Markdown 日记。聊天、照片、日记和长期记忆按账号保存在运营方自己的服务器上。
+Tiezi Diary is a self-hosted AI workout diary. Clients cover WeChat Mini Program and H5. Users chat with Tiezi in text and photos, and when they explicitly ask, Tiezi turns those experiences into Markdown diary entries. Chat, photos, diary entries, and long-term memory are stored per account on the operator's own server.
 
-项目标识见 [`docs/logo/铁块小人IP风.png`](docs/logo/铁块小人IP风.png)。
+Project logo: [`docs/logo/铁块小人IP风.png`](docs/logo/铁块小人IP风.png).
 
-## 功能
+## Features
 
-- 微信小程序与 H5 客户端：聊天、选图、日记阅读、进度与分享。
-- 服务端保存原始聊天、私有照片、Markdown 日记和可纠正的长期记忆。
-- 模型根据相关上下文回复、看图、检索和起草日记；正式保存需要用户意图。
-- 账号档位限制每日识图张数和正文重写次数。
-- 管理后台用于查看用户、档位、反馈和调用概况。
+- WeChat Mini Program and H5 clients: chat, photo selection, diary reading, progress, and sharing.
+- The server stores original chat, private photos, Markdown diary entries, and correctable long-term memory.
+- The model replies, reads images, retrieves context, and drafts diary entries from relevant context; a formal save requires user intent.
+- Account tiers limit the number of images recognized per day and the number of diary body rewrites.
+- The admin console is used to view users, tiers, feedback, and a call overview.
 
-产品原则见 [`docs/prd/日记产品原则.md`](docs/prd/日记产品原则.md)。技术方案见 [`docs/prd/铁子陪伴技术方案.md`](docs/prd/铁子陪伴技术方案.md)。
+Product principles: [`docs/prd/日记产品原则.md`](docs/prd/日记产品原则.md). Technical design: [`docs/prd/铁子陪伴技术方案.md`](docs/prd/铁子陪伴技术方案.md). Product principle and technical docs are in Chinese.
 
-## 界面
+## Screenshots
 
-| 今天 | 和铁子聊天 | 训练日记 |
+| Today | Chat with Tiezi | Training diary |
 | --- | --- | --- |
-| ![今天](docs/screenshots/home.png) | ![和铁子聊天](docs/screenshots/talk.png) | ![训练日记](docs/screenshots/diary.png) |
+| ![Today](docs/screenshots/home.png) | ![Chat with Tiezi](docs/screenshots/talk.png) | ![Training diary](docs/screenshots/diary.png) |
 
-| 训练册 | 分享卡 | 进步 |
+| Training book | Share card | Progress |
 | --- | --- | --- |
-| ![训练册](docs/screenshots/timeline.png) | ![分享卡](docs/screenshots/share.png) | ![进步](docs/screenshots/progress.png) |
+| ![Training book](docs/screenshots/timeline.png) | ![Share card](docs/screenshots/share.png) | ![Progress](docs/screenshots/progress.png) |
 
-## 技术栈
+## Tech stack
 
-- 客户端：Vue 3、uni-app、TypeScript
-- 服务端：Node.js 24、Express、TypeScript、SQLite（`node:sqlite`）
-- 模型：DeepSeek（OpenAI 兼容接口），密钥只放在服务端
+- Client: Vue 3, uni-app, TypeScript
+- Server: Node.js 24, Express, TypeScript, SQLite (`node:sqlite`)
+- Model: DeepSeek (OpenAI-compatible API); keys stay on the server only
 
-## 仓库结构
+## Repository structure
 
 ```
-app/       客户端源码、测试与配置
-server/    服务端源码、测试、管理后台与 .env.example
-docs/      产品原则、技术方案、数据库说明、档位规则、编码规范
+app/       Client source, tests, and config
+server/    Server source, tests, admin console, and .env.example
+docs/      Product principles, technical design, database notes, tier rules, coding standards
 ```
 
-上面的界面截图与仓库内演示训练照片使用同一组真实照片。
+The screenshots above and the demo training photos in this repository use the same set of real photos.
 
-## 本地启动
+## Local startup
 
-需要 Node.js 24。
+Node.js 24 is required.
 
-### 服务端
+### Server
 
 ```bash
 cd server
@@ -56,22 +58,22 @@ npm install
 npm run dev
 ```
 
-编辑 `server/.env`：填入自己的 `JWT_SECRET`、`ADMIN_TOKEN`，以及模型密钥 `DEEPSEEK_API_KEY`。本地免微信登录可设 `MOCK_WX=1`。不要把 `.env` 提交进仓库。
+Edit `server/.env`: fill in your own `JWT_SECRET`, `ADMIN_TOKEN`, and the model key `DEEPSEEK_API_KEY`. For local login without WeChat, set `MOCK_WX=1`. Do not commit `.env`.
 
-健康检查：`http://127.0.0.1:8787/health`  
-管理后台：`http://127.0.0.1:8787/admin`
+Health check: `http://127.0.0.1:8787/health`  
+Admin console: `http://127.0.0.1:8787/admin`
 
-分享图生成需要本机 Chromium：
+Share-card generation needs local Chromium:
 
 ```bash
 npx playwright install chromium
 ```
 
-### 客户端环境
+### Client environment
 
-复制 `app/src/config/env.example.ts` 为 `app/src/config/env.local.ts`，把 `apiBaseUrl` 设为 `http://127.0.0.1:8787`。`env.local.ts` 已被忽略，不要提交。
+Copy `app/src/config/env.example.ts` to `app/src/config/env.local.ts`, and set `apiBaseUrl` to `http://127.0.0.1:8787`. `env.local.ts` is ignored; do not commit it.
 
-公开仓库中的 `env.example.ts`、`env.pro.ts` 和 `manifest.json` 使用占位 AppID。`env.example.ts` 的接口地址为空；`env.pro.ts` 默认指向 `http://127.0.0.1:8787`。发布者须改成自己的微信 AppID 和 HTTPS 后端地址。
+In the public repository, `env.example.ts`, `env.pro.ts`, and `manifest.json` use a placeholder AppID. `env.example.ts` has an empty API base URL; `env.pro.ts` defaults to `http://127.0.0.1:8787`. Publishers must change these to their own WeChat AppID and HTTPS backend URL.
 
 ### H5
 
@@ -81,9 +83,9 @@ npm install
 npm run dev:h5 -- --host 127.0.0.1 --port 5173
 ```
 
-本地 mock 登录可打开 `http://127.0.0.1:5173/?mockWxLogin=1#/`。这只用于开发，服务端需同时开启 `MOCK_WX=1`。
+For local mock login, open `http://127.0.0.1:5173/?mockWxLogin=1#/`. This is for development only; the server must also have `MOCK_WX=1` enabled.
 
-### 微信小程序
+### WeChat Mini Program
 
 ```bash
 cd app
@@ -91,46 +93,46 @@ npm install
 npm run dev:mp-weixin
 ```
 
-用微信开发者工具打开 `app/dist/dev/mp-weixin`。正式包：
+Open `app/dist/dev/mp-weixin` in WeChat DevTools. Production build:
 
 ```bash
 npm run build:mp-weixin
 ```
 
-产物在 `app/dist/build/mp-weixin`。上线前在微信公众平台配置自己的 request / uploadFile / downloadFile 合法域名。
+Output is in `app/dist/build/mp-weixin`. Before release, configure your own allowed request / uploadFile / downloadFile domains on the WeChat public platform.
 
-## 环境变量
+## Environment variables
 
-服务端见 `server/.env.example`。主要项：
+See `server/.env.example` for the server. Main items:
 
-| 变量 | 作用 |
+| Variable | Purpose |
 | --- | --- |
-| `HOST` / `PORT` | 监听地址。生产建议只绑本机，由反向代理对外提供 HTTPS |
-| `JWT_SECRET` | 登录令牌密钥，生产必须改成长随机串 |
-| `WX_APPID` / `WX_SECRET` | 微信小程序凭证 |
-| `DEEPSEEK_API_KEY` | 模型密钥 |
-| `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 默认 DeepSeek 官方地址与型号 |
-| `DB_PATH` | SQLite 文件路径 |
-| `MOCK_WX` | `1` 时启用开发用假登录 |
-| `ADMIN_TOKEN` | 管理后台口令；空则管理接口返回 503 |
+| `HOST` / `PORT` | Listen address. In production, bind to localhost only and serve HTTPS through a reverse proxy |
+| `JWT_SECRET` | Login token secret; in production it must be a long random string |
+| `WX_APPID` / `WX_SECRET` | WeChat Mini Program credentials |
+| `DEEPSEEK_API_KEY` | Model API key |
+| `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | Default DeepSeek official endpoint and model name |
+| `DB_PATH` | SQLite file path |
+| `MOCK_WX` | When `1`, enables development mock login |
+| `ADMIN_TOKEN` | Admin console token; if empty, admin APIs return 503 |
 
-客户端：`weixinAppId`、`apiBaseUrl`。
+Client: `weixinAppId`, `apiBaseUrl`.
 
-## 自托管说明
+## Self-hosting
 
-本仓库提供可运行源码。发布者自行准备主机、域名、HTTPS、微信小程序账号和模型额度。公开默认配置不指向任何现成线上服务。
+This repository provides runnable source. Publishers prepare their own host, domain, HTTPS, WeChat Mini Program account, and model quota. Public default configuration does not point to any existing live service.
 
-生产环境应修改默认 `JWT_SECRET` 与 `ADMIN_TOKEN`，不要把 `8787` 端口直接暴露到公网。数据库与上传文件需自行备份。
+In production, change the default `JWT_SECRET` and `ADMIN_TOKEN`, and do not expose port `8787` directly to the public internet. Back up the database and uploaded files yourself.
 
-## 隐私
+## Privacy
 
-聊天内容、用户发送的照片、日记和记忆会发到**部署该服务的运营方服务器**。完成当前回复、看图或写日记所需的相关内容会再提供给该运营方配置的**模型供应商**。本公开仓库不包含托管服务，也不指向任何现成线上实例。
+Chat content, photos sent by users, diary entries, and memory are sent to **the operator's server that deploys the service**. Content needed to complete the current reply, image reading, or diary writing is then provided to **the model provider configured by that operator**. This public repository does not include a hosted service and does not point to any existing live instance.
 
-应用内用户协议和隐私政策是简洁说明，不是上架用的完整法律文本。
+The in-app user agreement and privacy policy are brief notices, not complete legal texts for publishing.
 
-## 检查
+## Checks
 
-在仓库根目录：
+From the repository root:
 
 ```bash
 cd app && npm install
@@ -139,10 +141,10 @@ cd ..
 node project-check.mjs
 ```
 
-## 许可证
+## License
 
-[MIT](LICENSE)。第三方组件见 [NOTICE](NOTICE)。
+[MIT](LICENSE). Third-party components: [NOTICE](NOTICE).
 
-## 声明
+## Disclaimer
 
-本仓库是源代码快照。线上微信小程序、运营中的服务实例和完整法律文本与本仓库分开，不随本仓库一并提供。
+This repository is a source snapshot. The live WeChat Mini Program, operating service instances, and complete legal texts are separate from this repository and are not provided with it.
