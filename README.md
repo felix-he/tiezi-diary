@@ -1,6 +1,8 @@
 # 铁子日记
 
-铁子日记是可自托管的训练陪伴产品。用户用文字和照片与铁子聊天，在明确要求时把经历整理成 Markdown 日记。聊天、照片、日记和长期记忆按账号保存在运营方自己的服务器上。
+Self-hosted AI workout diary and WeChat Mini Program for chat, photo understanding, Markdown training notes, and long-term memory.
+
+铁子日记是可自托管的 AI 训练日记产品，客户端覆盖微信小程序与 H5。用户用文字和照片与铁子聊天，在明确要求时把经历整理成 Markdown 日记。聊天、照片、日记和长期记忆按账号保存在运营方自己的服务器上。
 
 项目标识见 [`docs/logo/铁块小人IP风.png`](docs/logo/铁块小人IP风.png)。
 
